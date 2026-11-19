@@ -239,6 +239,35 @@ class AdminTests(FeedbackCase):
         self.assertEqual(self.approve(999999).status_code, 404)
         self.assertEqual(self.approve(rows("reviews")[0]["id"], "deleted").status_code, 400)
 
+    def test_kind_days_and_limit(self):
+        for n in range(3):
+            self.review(comment=f"review {n}", visitor_id=f"visitor-admin-r{n}")
+            self.support(message=f"support message number {n}", visitor_id=f"visitor-admin-s{n}")
+        conn = sqlite3.connect(FEEDBACK_DB)   # the oldest of each is 30 days old
+        for table in ("reviews", "support_messages"):
+            conn.execute(f"UPDATE {table} SET created_at = datetime('now', '-30 days') WHERE id = (SELECT MIN(id) FROM {table})")
+        conn.commit()
+        conn.close()
+        get = lambda query: self.client.get(f"/api/admin/feedback?{query}", headers=AUTH)
+
+        only_reviews = get("kind=reviews").get_json()
+        self.assertEqual(list(only_reviews), ["reviews"])
+        self.assertEqual([r["comment"] for r in only_reviews["reviews"]], ["review 2", "review 1", "review 0"])   # newest first
+        self.assertEqual(list(get("kind=support").get_json()), ["support"])
+        self.assertEqual(len(get("kind=support&status=new").get_json()["support"]), 3)
+
+        recent = get("days=7").get_json()
+        self.assertEqual([r["comment"] for r in recent["reviews"]], ["review 2", "review 1"])
+        self.assertEqual(len(recent["support"]), 2)
+        self.assertEqual(len(get("days=31").get_json()["reviews"]), 3)
+        self.assertEqual([m["message"] for m in get("kind=support&limit=1").get_json()["support"]], ["support message number 2"])
+
+        for bad in ("kind=nope", "kind=reviews&status=new", "kind=support&status=pending", "days=0", "days=366",
+                    "days=x", "limit=0", "limit=1001", "limit=x"):
+            self.assertEqual(get(bad).status_code, 400, bad)
+        self.assertEqual(self.client.get("/api/admin/feedback?kind=reviews").status_code, 401)   # no token
+        self.assertEqual(get("kind=reviews").headers["Cache-Control"], "no-store")
+
 
 if __name__ == "__main__":
     unittest.main()

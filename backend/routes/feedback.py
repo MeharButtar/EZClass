@@ -17,7 +17,7 @@ makes up (not the IP): 3 sends per 10 minutes per browser, 60 per hour overall.
 Only sends that pass the checks count, so fixing a typo doesn't use one up.
 
 Admin (same token as /api/admin/stats, in the Authorization header):
-  GET  /api/admin/feedback?status=pending|approved|hidden|new|done
+  GET  /api/admin/feedback?kind=reviews|support&status=...&days=N&limit=N   (read-only, newest first)
   POST /api/admin/reviews/<id>   {"status": "approved" | "hidden" | "pending"}
   POST /api/admin/support/<id>   {"status": "done" | "new"}
 """
@@ -289,26 +289,54 @@ def admin_check():
 @feedback_bp.route("/api/admin/feedback", methods=["GET"])
 def admin_feedback():
     """
-    Reviews and support messages to look at, newest first (at most 200 of each).
-      curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<site>/api/admin/feedback?status=pending"
-    ?status=pending|approved|hidden picks reviews, new|done picks messages; none = both, every status.
+    Reviews and support messages to look at, newest first. Read-only.
+      curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<site>/api/admin/feedback?kind=support&days=7"
+    ?kind=reviews|support   just one list (none = both)
+    ?status=pending|approved|hidden picks reviews, new|done picks messages (none = every status)
+    ?days=N                 only the last N days, today counts as day 1, UTC (1 to 365; none = all time)
+    ?limit=N                at most N of each list (1 to 1000, default 200)
     """
     denied = admin_check()
     if denied:
         return denied
+    kind = request.args.get("kind", "")
     status = request.args.get("status", "")
+    if kind not in ("", "reviews", "support"):
+        return jsonify({"error": "kind must be reviews or support"}), 400
     if status and status not in REVIEW_STATUSES + SUPPORT_STATUSES:
         return jsonify({"error": "status must be one of " + ", ".join(REVIEW_STATUSES + SUPPORT_STATUSES)}), 400
+    if kind and status and status not in (REVIEW_STATUSES if kind == "reviews" else SUPPORT_STATUSES):
+        return jsonify({"error": f"status {status} is not a status of {kind}"}), 400
+    try:
+        limit = int(request.args.get("limit", 200))
+        days = int(request.args["days"]) if request.args.get("days") else None
+    except ValueError:
+        return jsonify({"error": "days and limit must be whole numbers"}), 400
+    if not 1 <= limit <= 1000:
+        return jsonify({"error": "limit must be 1 to 1000"}), 400
+    if days is not None and not 1 <= days <= 365:
+        return jsonify({"error": "days must be 1 to 365"}), 400
+    # created_at is 'YYYY-MM-DD HH:MM:SS' in UTC, so a date string compares correctly
+    since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - (days - 1) * 86400)) if days else None
+
+    def fetch(table):
+        conditions, params = [], []
+        if status:
+            conditions.append("status = ?")
+            params.append(status)
+        if since:
+            conditions.append("created_at >= ?")
+            params.append(since)
+        where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+        return [dict(r) for r in conn.execute(
+            f"SELECT * FROM {table} {where} ORDER BY id DESC LIMIT ?", (*params, limit)).fetchall()]
+
     conn = get_connection()
     result = {}
-    if not status or status in REVIEW_STATUSES:
-        where = "WHERE status = ?" if status else ""
-        result["reviews"] = [dict(r) for r in conn.execute(
-            f"SELECT * FROM reviews {where} ORDER BY id DESC LIMIT 200", (status,) if status else ()).fetchall()]
-    if not status or status in SUPPORT_STATUSES:
-        where = "WHERE status = ?" if status else ""
-        result["support"] = [dict(r) for r in conn.execute(
-            f"SELECT * FROM support_messages {where} ORDER BY id DESC LIMIT 200", (status,) if status else ()).fetchall()]
+    if kind != "support" and (not status or status in REVIEW_STATUSES):
+        result["reviews"] = fetch("reviews")
+    if kind != "reviews" and (not status or status in SUPPORT_STATUSES):
+        result["support"] = fetch("support_messages")
     conn.close()
     response = jsonify(result)
     response.headers["Cache-Control"] = "no-store"

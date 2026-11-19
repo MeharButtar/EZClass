@@ -409,14 +409,22 @@ history.
 **Windows PowerShell**
 
 ```powershell
-$env:ADMIN_TOKEN = Read-Host "Admin token"
+# -AsSecureString hides what you type; the second line turns it back into text for this window only
+$typed = Read-Host "Admin token" -AsSecureString
+$env:ADMIN_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($typed))
 $site = "https://www.ezclass.win"   # www: ezclass.win only redirects, and curl drops the token when it follows a redirect
 $auth = @{ Authorization = "Bearer $env:ADMIN_TOKEN" }
 
 # visit stats for the last 14 days (days can be 1 to 90)
 Invoke-RestMethod -Uri "$site/api/admin/stats?days=14" -Headers $auth | ConvertTo-Json -Depth 6
 
-# new support messages, and reviews waiting for approval
+# every review (any status), newest first, as a table
+(Invoke-RestMethod -Uri "$site/api/admin/feedback?kind=reviews&limit=100" -Headers $auth).reviews | Format-Table id, created_at, status, rating, display_name, comment -Wrap
+
+# support messages from the last 30 days, newest first
+(Invoke-RestMethod -Uri "$site/api/admin/feedback?kind=support&days=30" -Headers $auth).support | Format-Table id, created_at, status, kind, course, section, email, message -Wrap
+
+# only new support messages, and only reviews waiting for approval
 Invoke-RestMethod -Uri "$site/api/admin/feedback?status=new" -Headers $auth | ConvertTo-Json -Depth 6
 Invoke-RestMethod -Uri "$site/api/admin/feedback?status=pending" -Headers $auth | ConvertTo-Json -Depth 6
 
@@ -440,7 +448,11 @@ SITE=https://www.ezclass.win   # www: ezclass.win only redirects, and curl drops
 # visit stats for the last 14 days (days can be 1 to 90)
 curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/stats?days=14" | python3 -m json.tool
 
-# new support messages, and reviews waiting for approval
+# every review (any status), and support messages from the last 30 days, newest first
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/feedback?kind=reviews&limit=100" | python3 -m json.tool
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/feedback?kind=support&days=30" | python3 -m json.tool
+
+# only new support messages, and only reviews waiting for approval
 curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/feedback?status=new" | python3 -m json.tool
 curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/feedback?status=pending" | python3 -m json.tool
 
@@ -450,9 +462,17 @@ curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: applic
 curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"status":"done"}' "$SITE/api/admin/support/7"
 ```
 
-`/api/admin/feedback` takes `status=pending|approved|hidden` for reviews or
-`new|done` for messages; with no status it returns both lists. A review can be
-set to `approved`, `hidden` or back to `pending`; a message to `done` or `new`.
+`/api/admin/feedback` is read-only and lists newest first. It takes
+`kind=reviews|support` for just one list (none = both), `status=pending|approved|hidden`
+for reviews or `new|done` for messages (none = every status), `days=N` for only the
+last N days (1 to 365, UTC, today counts as day 1; none = all time) and `limit=N`
+for at most N of each list (1 to 1000, default 200). A review can be set to
+`approved`, `hidden` or back to `pending`; a message to `done` or `new`.
+
+Where they are stored: reviews and support messages live in their own SQLite
+file, `FEEDBACK_DB_PATH` (on Render `/data/feedback.db`, on the persistent disk,
+so they survive deploys). Visit counts are in `ANALYTICS_DB_PATH`
+(`/data/analytics.db`). Neither file is in git or in the Docker image.
 
 ### Before you share it with students
 
