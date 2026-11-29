@@ -14,6 +14,12 @@ explain how it works. In short: Claude (through Claude Code) drafted most of
 the code, and Mehar wrote the requirements, made the design and data
 decisions, then reviewed, tested and revised it.
 
+Mehar also changed parts of the code directly and, while testing the site,
+spotted things that needed to change: wrong or missing class data, pages that
+didn't behave the way a student would expect, and numbers that didn't add up.
+Mehar wrote those up as fixes for Claude to make, checked each fix on the
+site, and sent back what was still wrong.
+
 The live section data comes from the registrar's official Spring 2027 schedule
 export, converted by code Claude drafted (`data/convert_sdsu_schedule.py`). The
 team workbook in `data/template/` is no longer the source of the sections; it
@@ -34,12 +40,12 @@ still holds the GE tabs and the major coverage work.
 | Admin reader (`GET /api/admin/feedback` with kind, days and limit) | Drafted the read-only endpoint, its tests and the README commands | Asked for it, reviewed and tested it |
 | scripts/import_catalog_majors.py, scripts/check_live_majors.py, scripts/coverage_report.py | Drafted the catalog reader (discover programs, download with the robots.txt crawl delay, stage, promote), the check that loads every live major, the coverage report, and tests/test_catalog_import.py | Saved the catalog pages, set the rule formats, reviewed the staged majors and decided which go live |
 | Other tests (tests/test_page_lists.py, tests/js/) | Drafted them with the code they test | Ran them and checked failures |
-| Code review and small improvements (Nov 25 and 26) | A read-only review with timings on copies of the database, then small fixes: the professor filter query, ANALYZE at build, the conversion report count, an HSTS header, and these docs | Asked for both, reviewed them |
+| Code review and small improvements (Nov 25 and 26) | A read-only review with timings on copies of the database, then small fixes: the professor filter query, ANALYZE at build, the conversion report count, an HSTS header, and these docs | Asked for both, chose which fixes to make, reviewed them |
 | data/ge/parse_ge_guide.py | Drafted the GE list parser | Reviewed it and checked the output against the catalog |
 | frontend/ (HTML, CSS, JS) | Drafted the pages, the GE area picker, the cart, and the combined filters | Directed the layout and behavior (GE area groups, filters that apply together) and tested it in the browser |
 | Deployment and visit tracking (Dockerfile, app settings, backend/routes/analytics.py, frontend/js/track.js, tests/test_smoke.py) | Drafted the Docker setup, production settings and security headers, the anonymous visit counting on both ends, and the smoke tests | Set the requirements and privacy rules, directs the work, and reviews and tests it |
 | Frontend v2 and majors (frontend/ pages and js/ modules, backend/routes/majors.py, majors tables and loader, tests/test_majors.py) | Claude Code drafted the multi-page frontend (My Major, GE, Search, My Schedule, Home), the week calendar, the plans store, the majors endpoints and their tests, re-implementing a few ideas from Sharif and Noor's frontend | Wrote the product plan and rules, supplied the majors data, directs the work, and reviews and tests it |
-| Debugging | Helped find and fix bugs (for example, the 1B button showing every GE class) | Reported the problems and checked the fixes |
+| Debugging | Helped find and fix bugs (for example, the 1B button showing every GE class) | Spotted most of the problems while testing, reported them, changed some of the code directly, and checked the fixes |
 | data/placeholder/generate_placeholder_data.py | Wrote the placeholder data generator | Used it for early testing |
 | README.md, this file, the technical document, the slides, the presentation script | Drafted them | Revised them and made the final versions |
 
