@@ -58,6 +58,9 @@ SECURITY_HEADERS = {
         "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
         "base-uri 'self'; form-action 'self'"
     ),
+    # HTTPS only for a year. Browsers ignore it on plain HTTP (local runs), and the
+    # live site is always HTTPS. No includeSubDomains or preload on purpose.
+    "Strict-Transport-Security": "max-age=31536000",
 }
 
 

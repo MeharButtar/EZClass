@@ -226,6 +226,12 @@ class CoreTests(AppTestCase):
             self.assertEqual(headers["Permissions-Policy"], "geolocation=(), microphone=(), camera=()", path)
             self.assertEqual(headers["Content-Security-Policy"], EXPECTED_CSP, path)
 
+    def test_hsts_header(self):
+        # every response, exactly this value (no includeSubDomains, no preload)
+        for path in ("/", "/api/health", "/js/app.js", "/api/sections/999999", "/nope"):
+            with self.client.get(path) as res:
+                self.assertEqual(res.headers["Strict-Transport-Security"], "max-age=31536000", path)
+
 
 class ConflictCheckTests(AppTestCase):
     def check(self, body=None, **kwargs):
