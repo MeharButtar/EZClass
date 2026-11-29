@@ -1,11 +1,8 @@
 """
 Database connection + load helpers.
 
-Local dev uses SQLite (zero setup, same SQL you'll run in MySQL Workbench
-later). To move to real MySQL, only this file needs to change: swap
-sqlite3 for a MySQL driver (e.g. mysql-connector-python or PyMySQL) and
-update DB_PATH -> connection credentials. The schema.sql file is already
-written to be portable (see notes at its bottom).
+The class database is SQLite, locally and on the live site. It is built from
+the CSVs (build_database) and the app only reads it.
 """
 
 import csv
