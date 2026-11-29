@@ -11,6 +11,7 @@ import unittest
 
 from test_smoke import CLASS_DB, AppTestCase
 
+from backend.routes.sections import BASE_QUERY, professor_filter
 from backend.search import class_number_query, load_courses, match_courses, norm, person_match, tokens
 
 
@@ -194,6 +195,72 @@ class ProfessorTests(SearchApiCase):
         self.assertFalse(person_match("Michael", "Rapp", "%"))
         self.assertEqual(self.search(professor="%"), [])
         self.assertEqual(self.search(professor="'; DROP TABLE professors;--"), [])
+
+
+# The professor filter before it was rewritten (Nov 26), kept as the reference the new one must match.
+OLD_PROFESSOR_FILTER = ("EXISTS (SELECT 1 FROM section_instructors i WHERE i.section_id = s.section_id "
+                        "AND i.professor_id IN ({marks}))")
+ORDER = " ORDER BY c.subject, c.catalog_num, s.section_number"
+
+
+class ProfessorFilterQueryTests(SearchApiCase):
+    """The IN (subquery) professor filter returns exactly what the old EXISTS filter did, and uses its index."""
+
+    def setUp(self):
+        super().setUp()
+        self.conn = sqlite3.connect(CLASS_DB)
+        self.addCleanup(self.conn.close)
+
+    def ids(self, condition, people):
+        sql = BASE_QUERY + " AND " + condition + ORDER
+        return [r[0] for r in self.conn.execute(sql, people)]
+
+    def old_and_new(self, people):
+        old = self.ids(OLD_PROFESSOR_FILTER.format(marks=",".join("?" * len(people))), people)
+        return old, self.ids(professor_filter(len(people)), people)
+
+    def pick(self, sql):
+        return self.conn.execute(sql).fetchone()[0]
+
+    def test_same_sections_as_the_old_query(self):
+        on_active = ("FROM section_instructors i JOIN sections s ON s.section_id = i.section_id "
+                     "WHERE s.active = 1 GROUP BY i.professor_id")
+        people = {
+            "teaches the most sections": self.pick(f"SELECT i.professor_id {on_active} ORDER BY COUNT(*) DESC, i.professor_id LIMIT 1"),
+            "teaches exactly one section": self.pick(f"SELECT i.professor_id {on_active} HAVING COUNT(*) = 1 ORDER BY i.professor_id LIMIT 1"),
+            "shares a section with two others": self.pick(
+                "SELECT i.professor_id FROM section_instructors i JOIN sections s ON s.section_id = i.section_id "
+                "WHERE s.active = 1 AND (SELECT COUNT(*) FROM section_instructors j WHERE j.section_id = i.section_id) >= 3 "
+                "ORDER BY i.professor_id LIMIT 1"),
+            "Michael Rapp": self.pick("SELECT professor_id FROM professors WHERE first_name = 'Michael' AND last_name = 'Rapp'"),
+            "teaches no section (no instructor rows)": self.pick("SELECT MAX(professor_id) + 1 FROM professors"),
+        }
+        for who, pid in people.items():
+            old, new = self.old_and_new([pid])
+            self.assertEqual(new, old, who)
+            if who.startswith("teaches no section"):
+                self.assertEqual(new, [], who)
+            else:
+                self.assertTrue(new, who)
+
+    def test_two_professors_give_the_union(self):
+        a = self.pick("SELECT professor_id FROM professors WHERE first_name = 'Michael' AND last_name = 'Rapp'")
+        b = self.pick("SELECT professor_id FROM professors WHERE last_name = 'Alexandra'")
+        old, new = self.old_and_new([a, b])
+        self.assertEqual(new, old)
+        self.assertEqual(set(new), set(self.ids(professor_filter(1), [a])) | set(self.ids(professor_filter(1), [b])))
+
+    def test_api_matches_the_old_query(self):
+        # "Rapp" matches two people, so the API sends two ids
+        people = [r[0] for r in self.conn.execute("SELECT professor_id FROM professors WHERE last_name = 'Rapp' ORDER BY professor_id")]
+        self.assertEqual(len(people), 2)
+        old, _ = self.old_and_new(people)
+        self.assertEqual([s["section_id"] for s in self.search(professor="Rapp")], old)
+
+    def test_uses_the_professor_index(self):
+        plan = " ".join(r[3] for r in self.conn.execute(
+            "EXPLAIN QUERY PLAN " + BASE_QUERY + " AND " + professor_filter(1) + ORDER, [1]))
+        self.assertIn("idx_section_instructors_professor", plan)
 
 
 class ClassNumberSearchTests(SearchApiCase):
