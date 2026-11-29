@@ -147,6 +147,43 @@ class CoreTests(AppTestCase):
             conn.commit()
             conn.close()
 
+    def test_build_saves_statistics(self):
+        # build_database ends with ANALYZE, so SQLite has statistics to plan queries with
+        self.assertEqual(class_db_count("SELECT COUNT(*) FROM sqlite_master WHERE name = 'sqlite_stat1'"), 1)
+        self.assertGreater(class_db_count("SELECT COUNT(*) FROM sqlite_stat1"), 0)
+
+    def test_class_database_has_its_twelve_tables(self):
+        conn = sqlite3.connect(CLASS_DB)
+        try:
+            tables = {r[0] for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
+        finally:
+            conn.close()
+        self.assertEqual(tables, {"professors", "rooms", "courses", "ge_areas", "course_ge", "sections", "students",
+                                  "enrollments", "section_meetings", "section_instructors", "majors",
+                                  "major_requirements"})
+
+    def test_same_answers_without_statistics(self):
+        # the statistics only change how SQLite finds rows, never which rows come back
+        paths = ("/api/subjects", "/api/ge-areas", "/api/sections?ge=3B", "/api/sections?subject=CS")
+        with_stats = {p: self.client.get(p).get_json() for p in paths}
+        no_stats = os.path.join(TMP.name, "scheduler_no_stats.db")
+        source, copy = sqlite3.connect(CLASS_DB), sqlite3.connect(no_stats)
+        try:
+            source.backup(copy)
+            copy.execute("DROP TABLE sqlite_stat1")
+            copy.commit()
+        finally:
+            source.close()
+            copy.close()
+        with mock.patch.object(db, "DB_PATH", no_stats):
+            conn = db.get_connection()   # the app really reads the copy without statistics
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'sqlite_stat1'").fetchone()[0], 0)
+            conn.close()
+            for p in paths:
+                self.assertEqual(self.client.get(p).get_json(), with_stats[p], p)
+        os.remove(no_stats)
+
     def test_ge_filter_and_areas(self):
         areas = self.client.get("/api/ge-areas").get_json()
         self.assertEqual(len(areas["areas"]), 14)

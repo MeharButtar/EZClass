@@ -294,13 +294,23 @@ def database_has_data():
         return False   # no sections table yet, or not a database at all
 
 
+def analyze():
+    """Saves table statistics (sqlite_stat1) so SQLite picks good query plans.
+    Only for the class database; it is built once and then only read."""
+    conn = get_connection()
+    conn.execute("ANALYZE")
+    conn.commit()
+    conn.close()
+
+
 def build_database(data_dir):
-    """Wipes and reloads everything: schema, class CSVs from data_dir, GE data."""
+    """Wipes and reloads everything: schema, class CSVs from data_dir, GE data, majors, then ANALYZE."""
     init_schema()
     load_csvs(data_dir)
     upgrade_sections()   # one-meeting CSVs (the placeholder data) get their meetings here
     load_ge()
     load_majors()
+    analyze()
 
 
 def ensure_database():
