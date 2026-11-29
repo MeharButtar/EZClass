@@ -86,13 +86,20 @@ def db_path():
         os.path.dirname(os.path.abspath(analytics.db_path())), "feedback.db")
 
 
+_prepared = set()   # files this worker process already set up
+
+
 def get_connection():
+    # same as analytics.get_connection: WAL mode and the tables once per file per worker
     path = db_path()
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    fresh = path not in _prepared or not os.path.exists(path)
     conn = sqlite3.connect(path, timeout=5)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.executescript(SCHEMA)
+    if fresh:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.executescript(SCHEMA)
+        _prepared.add(path)
     return conn
 
 
@@ -183,16 +190,18 @@ def visitor(body):
 
 
 def save(sql, params):
+    conn = None
     try:
         conn = get_connection()
         cur = conn.execute(sql, params)
         conn.commit()
-        new_id = cur.lastrowid
-        conn.close()
-        return new_id
+        return cur.lastrowid
     except (sqlite3.Error, OSError):
         current_app.logger.exception("could not save feedback to %s", db_path())   # never the text itself
         return None
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 # ---------- reviews ----------
@@ -206,10 +215,12 @@ def list_reviews():
     except ValueError:
         return error("limit and offset must be whole numbers")
     conn = get_connection()
-    summary = conn.execute("SELECT COUNT(*), AVG(rating) FROM reviews WHERE status = 'approved'").fetchone()
-    rows = conn.execute("""SELECT rating, comment, display_name, created_at FROM reviews WHERE status = 'approved'
-                           ORDER BY id DESC LIMIT ? OFFSET ?""", (limit, offset)).fetchall()
-    conn.close()
+    try:
+        summary = conn.execute("SELECT COUNT(*), AVG(rating) FROM reviews WHERE status = 'approved'").fetchone()
+        rows = conn.execute("""SELECT rating, comment, display_name, created_at FROM reviews WHERE status = 'approved'
+                               ORDER BY id DESC LIMIT ? OFFSET ?""", (limit, offset)).fetchall()
+    finally:
+        conn.close()
     response = jsonify({
         "average": round(summary[1], 1) if summary[0] else None,
         "count": summary[0],
@@ -333,11 +344,13 @@ def admin_feedback():
 
     conn = get_connection()
     result = {}
-    if kind != "support" and (not status or status in REVIEW_STATUSES):
-        result["reviews"] = fetch("reviews")
-    if kind != "reviews" and (not status or status in SUPPORT_STATUSES):
-        result["support"] = fetch("support_messages")
-    conn.close()
+    try:
+        if kind != "support" and (not status or status in REVIEW_STATUSES):
+            result["reviews"] = fetch("reviews")
+        if kind != "reviews" and (not status or status in SUPPORT_STATUSES):
+            result["support"] = fetch("support_messages")
+    finally:
+        conn.close()
     response = jsonify(result)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -352,9 +365,11 @@ def set_status(table, item_id, allowed):
     if status not in allowed:
         return jsonify({"error": "status must be one of " + ", ".join(allowed)}), 400
     conn = get_connection()
-    changed = conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, item_id)).rowcount
-    conn.commit()
-    conn.close()
+    try:
+        changed = conn.execute(f"UPDATE {table} SET status = ? WHERE id = ?", (status, item_id)).rowcount
+        conn.commit()
+    finally:
+        conn.close()
     if not changed:
         return jsonify({"error": "not found"}), 404
     return jsonify({"ok": True, "id": item_id, "status": status})

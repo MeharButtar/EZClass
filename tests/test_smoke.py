@@ -315,6 +315,25 @@ class AnalyticsTests(AppTestCase):
         self.assertEqual(rows[0]["device"], "desktop")
         self.assertEqual(rows[0]["session_id"], "session-1234")
 
+    def test_setup_once_and_a_deleted_file_starts_over(self):
+        # WAL mode and the table are set up once per file, and again if the file disappears
+        path = os.path.join(TMP.name, "analytics_setup.db")
+        with mock.patch.dict(os.environ, {"ANALYTICS_DB_PATH": path}):
+            self.assertEqual(self.event("visitor-setup-1").status_code, 204)
+            self.assertIn(path, analytics._prepared)
+            self.assertEqual(self.event("visitor-setup-1").status_code, 204)
+            conn = sqlite3.connect(path)
+            self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM events").fetchone()[0], 2)
+            conn.close()
+            for suffix in ("", "-wal", "-shm"):
+                if os.path.exists(path + suffix):
+                    os.remove(path + suffix)
+            self.assertEqual(self.event("visitor-setup-1").status_code, 204)
+            conn = sqlite3.connect(path)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM events").fetchone()[0], 1)
+            conn.close()
+
     def test_reviews_and_support_are_counted(self):
         vid = "visitor-feedback-pages"
         for view in ("reviews", "support"):
