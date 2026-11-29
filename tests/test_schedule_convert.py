@@ -80,6 +80,13 @@ class SampleTests(unittest.TestCase):
         self.assertIn("(adds up)", self.report)
         self.assertEqual(len(self.table), 32)
 
+    def test_sections_in_the_file_matches_its_breakdown(self):
+        # "Sections in the file: N  (GLBL a, IVC b, SDSU c)": N must be a + b + c
+        line = next(l for l in self.report.splitlines() if l.startswith("Sections in the file:"))
+        total, breakdown = line.split(":", 1)[1].split("(", 1)
+        parts = [int(p.split()[-1]) for p in breakdown.rstrip(") ").split(",")]
+        self.assertEqual(int(total), sum(parts), line)
+
     def test_header_matches_the_importer(self):
         keys = [importer.header_key(h) for h in conv.OUT_HEADER]
         self.assertEqual(keys, importer.COLUMNS + importer.OPTIONAL_COLUMNS)

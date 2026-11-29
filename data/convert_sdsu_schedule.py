@@ -370,20 +370,21 @@ def convert(path, cleaned_dir=CLEANED_DIR, majors_dir=MAJORS_DIR, ge_dir=GE_DIR)
     # part gets the group's total (ACCTG 201: two 1.5-unit parts -> 3; CHEM 200: 3 + 1 + 1 -> 5).
     # SOC 101 is offered two ways (one 3-unit lecture, or a 2 + 1 pair): both groups are 3.
     catalog = catalog_units(majors_dir, ge_dir)
-    groups = collections.defaultdict(lambda: collections.defaultdict(set))
+    # its own name: `groups` (by Class Nbr) is still needed for the report's section count
+    unit_groups = collections.defaultdict(lambda: collections.defaultdict(set))
     for s in out:
-        groups[(s["subject"], s["catalog"], s["assoc"])][s["component"]].add(s["units"])
+        unit_groups[(s["subject"], s["catalog"], s["assoc"])][s["component"]].add(s["units"])
     totals = collections.defaultdict(set)                 # course -> its groups' totals
     unit_counts, unit_looks = collections.Counter(), []
     for s in out:
-        kinds = groups[(s["subject"], s["catalog"], s["assoc"])]
+        kinds = unit_groups[(s["subject"], s["catalog"], s["assoc"])]
         total = group_units(kinds)
         if total is not None:
             totals[(s["subject"], s["catalog"])].add(total)
             s["units"] = total
     for ckey, found in sorted(totals.items()):
         shown = "; ".join(" + ".join(f"{c} {'/'.join(sorted(u))}" for c, u in sorted(kinds.items()))
-                          for (subj, num, _), kinds in sorted(groups.items()) if (subj, num) == ckey and len(kinds) > 1)
+                          for (subj, num, _), kinds in sorted(unit_groups.items()) if (subj, num) == ckey and len(kinds) > 1)
         unit_counts["courses"] += 1
         notes.add("course made of parts: each part gets its group's total units",
                   f"{ckey[0]} {ckey[1]}: {shown.split('; ')[0]} -> {'/'.join(sorted(found))}")

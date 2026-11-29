@@ -1,15 +1,9 @@
-// Small DOM helpers shared by every page: escaping, an element builder, the
-// day strip, toasts, dialogs, and loading / empty / error boxes.
-// Prefer el() and textContent. innerHTML is only ever used with esc().
+// Small DOM helpers shared by every page: an element builder, the day strip,
+// toasts, dialogs, and loading / empty / error boxes.
+// Pages are built with el() and textContent; the frontend never uses innerHTML.
 
 import { CONFIG } from "./config.js";
 import { DAYS, DAY_NAMES, WEEKEND, formatRange, isTimedMeeting } from "./time.js";
-
-export function esc(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => (
-    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
-  ));
-}
 
 // el("button", { class: "btn", type: "button", on: { click: fn }, dataset: { id: 3 } }, "Add")
 // Children can be strings (added as text, never parsed), nodes, arrays, or null.

@@ -43,16 +43,19 @@ up to three plans (A, B, C). Everything they pick stays in their own browser.
 - On My Major, GE and Search the week calendar is docked on the right (a "My
   week" sheet on phones). Pointing at a section draws a dashed preview on it,
   which turns red if it would overlap something already in the plan.
-- Real class data for Spring 2027: 2,284 sections of 777 courses in 87
-  subjects, GE data (750 course links) and five launch majors. A section can
+- Real class data for Spring 2027 from the registrar's official export
+  (see `data/SCHEDULE_IMPORT.md`): 5,520 sections of 2,394 courses in 121
+  subjects, main campus only, with thesis and individual study left out. GE data
+  (750 course links) and 58 majors from the 2026-2027 catalog (of its 188
+  bachelor's programs). A section can
   meet more than once (lecture + lab, or a timed part and an online part) and
   have more than one professor: each timed meeting gets its own block on the
-  calendar, hybrid sections say "+ online part", and the 411 online-only
+  calendar, hybrid sections say "+ online part", and the 508 online-only
   sections are listed under "Online / no set time" instead of on the grid
-  (they never count as overlapping). 108 sections (the PA and 400-599 business
-  courses) have no days or times entered yet: they show "Time not listed yet"
-  in the same list and can still be added to a plan. Required courses with no
-  sections show as not offered.
+  (they never count as overlapping). 679 sections have no days or times in
+  the export yet: they show "Time not listed yet" in the same list and can
+  still be added to a plan. Required courses with no sections show as not
+  offered.
 
 ## How to run it
 
@@ -82,18 +85,20 @@ frontend and backend both served from it.
 sdsu-scheduler/
 ├── backend/
 │   ├── app.py                  # Flask entry point, run this
+│   ├── search.py               # keyword, professor and class number matching (in Python, never in SQL)
 │   ├── routes/
 │   │   ├── sections.py         # search/filter sections, subjects, GE areas
 │   │   ├── majors.py           # majors, requirement tree, course lookup for open rules
 │   │   ├── schedule.py         # conflict-check route
-│   │   └── analytics.py        # anonymous visit counting + admin stats
+│   │   ├── analytics.py        # anonymous visit counting + admin stats
+│   │   └── feedback.py         # reviews, support messages, admin reading and status changes
 │   ├── models/
 │   │   ├── db.py                # DB connection + CSV loader
 │   │   └── conflicts.py         # conflict-detection logic (has its own tests, see below)
 │   └── sql/
-│       └── schema.sql           # CREATE TABLE statements (portable to MySQL)
+│       └── schema.sql           # CREATE TABLE statements for the class database (SQLite)
 ├── frontend/                     # plain HTML/CSS/JS, ES modules, no build step
-│   ├── index.html, major.html, ge.html, search.html, schedule.html
+│   ├── index.html, major.html, ge.html, search.html, schedule.html, reviews.html, support.html, 404.html
 │   ├── css/base.css              # design tokens (light/dark) and all components
 │   └── js/
 │       ├── config.js             # school name, term, catalog year, report link: the only school-specific file
@@ -111,15 +116,19 @@ sdsu-scheduler/
 │   ├── majors/                   # majors.csv + major_requirements.csv (see "Majors data")
 │   ├── ge/                       # GE areas and which course counts for which area
 │   ├── placeholder/              # generate_placeholder_data.py + its output CSVs
-│   ├── raw/                      # put real SDSU downloads here (untouched)
-│   ├── import_real_data.py       # workbook -> data/cleaned (see "Adding real data")
+│   ├── source/                   # spring2027_sections.csv (the registrar's .xlsx export stays out of git)
+│   ├── convert_sdsu_schedule.py  # registrar export -> data/source/<term>_sections.csv (see data/SCHEDULE_IMPORT.md)
+│   ├── schedule_convert_report.txt  # what the last conversion did
+│   ├── import_real_data.py       # sections CSV or workbook -> data/cleaned
 │   ├── import_report.txt         # what the last import did (counts, warnings, skipped rows)
 │   └── cleaned/                  # the class data the app loads, written by the importer
 ├── scripts/
+│   ├── import_catalog_majors.py  # reads SDSU catalog program pages into data/majors/staging, promotes reviewed majors
+│   ├── check_live_majors.py      # loads every live major through the API (run after each deploy)
 │   └── coverage_report.py        # which required / GE courses have no sections this term
-├── docs/                         # ER diagram, notes go here
 ├── tests/                        # python3 -m unittest discover -s tests -v
-│   └── fixtures/                 # spring2027_sections.xlsx: the Sections sheet the import tests use
+│   ├── js/                       # Node tests for the frontend's pure JavaScript
+│   └── fixtures/                 # small sample files the importer, converter and catalog tests use
 ├── Dockerfile                    # production image (gunicorn)
 ├── .env.example                  # every setting the app reads
 ├── requirements.txt              # what production needs
@@ -215,6 +224,10 @@ and start the app). Keep `status` as `coming_soon` until the rows are checked.
 
 ## Adding real data (the easy way)
 
+This is the path for sections typed in by hand. The live Spring 2027 data comes
+from the registrar's export instead (see "Refreshing the class data from the
+registrar's export" below); both end in the same importer.
+
 1. Fill in the **Sections** sheet of the team's workbook
    (`data/template/EzClass_Data_Template_2_CLEANED.xlsx`), one row per section a
    student picks (columns A to N, data from row 3; row 2 is the gray example).
@@ -299,41 +312,33 @@ Courses, professors and rooms keep their ids too.
 - **Running the importer again on the same file changes nothing** (the report
   says `unchanged`, and the files and the "last updated" date stay the same).
 
-## Moving to real data later (manual version)
+## Refreshing the class data from the registrar's export
 
-1. Download the SDSU public class schedule export (Excel) for the term.
-2. Reshape it into `data/cleaned/courses.csv`, `sections.csv`, etc., using
-   the exact same column names as the placeholder CSVs (open one to see
-   the format).
-3. Instructor names need separate lookup since the public export doesn't
-   include them, see the project doc for the plan on scoping this down
-   to a handful of departments.
-4. Run `python3 backend/models/db.py` again, but change
-   `load_csvs(PLACEHOLDER_DIR)` to `load_csvs(<path to data/cleaned>)`
-   in the `if __name__ == "__main__":` block at the bottom of `db.py`.
+The live class data comes from the registrar's schedule export, not from the
+workbook. The steps (convert, import, rebuild) and every rule the converter
+applies are in `data/SCHEDULE_IMPORT.md`.
 
-## Moving from SQLite to real MySQL
+## Database: SQLite
 
-Only `backend/models/db.py` needs to change:
-- Swap `import sqlite3` for a MySQL driver (`mysql-connector-python` or
-  `PyMySQL`)
-- Replace `get_connection()` with a MySQL connection using your
-  Workbench credentials
-- `schema.sql` already has MySQL notes at the bottom (mainly:
-  `AUTOINCREMENT` → `AUTO_INCREMENT`)
-
-Everything else (routes, conflict logic, frontend) stays exactly the same,
-since they only ever talk to `get_connection()`, not to SQLite directly.
+The app uses SQLite, locally and on the live site, in three files:
+`scheduler.db` (the class data, built from the CSVs and only read by the app),
+and `analytics.db` and `feedback.db` (on the Render disk). The early plan to
+move to MySQL did not happen. A move would not be a one-file change: besides
+the driver and `get_connection()`, the SQL uses `?` placeholders, SQLite's
+`GROUP_CONCAT(x, ',')` form, `PRAGMA` calls and `sqlite_master`,
+`executescript`, `INTEGER PRIMARY KEY AUTOINCREMENT` and `CAST(... AS INTEGER)`,
+which would all need changes.
 
 ## Testing conflict detection
 
-The 4 placeholder sections with `section_number` starting with `C`
-(C49-C52 in the generated data) are deliberately overlapping pairs.
-Selecting all 4 in the UI and clicking "Check for Conflicts" should
-report exactly 2 conflicts. This was verified while building this: see
-`backend/models/conflicts.py` for the logic itself if you want to extend
-it (e.g. handling back-to-back classes with no gap, or cross-listed
-sections).
+The rules live in `backend/models/conflicts.py`: two sections conflict when a
+timed meeting of one and a timed meeting of the other share a day and their
+times overlap. Back-to-back classes and the same time on different days don't
+conflict, and online parts and sections with no times never do. The tests are
+in `tests/test_smoke.py` (`ConflictCheckTests`) and `tests/test_import.py`
+(`OnlineAndHybridConflictTests`). To see it in the browser, add two sections
+that meet at the same time on a shared day: the "Conflict check" box on My
+Schedule reports the overlap.
 
 ## Deploying it
 
@@ -379,7 +384,11 @@ Cloudflare). It redirects to **https://www.ezclass.win**, which is the address
 that actually serves the app, so use the `www` one in commands and settings. The old Render address still works and serves the same app.
 `main` deploys automatically. The Render service has a 1 GB **persistent
 disk** mounted at `/data`, so visit counts, reviews and support messages
-survive deploys. With a disk, each deploy has about a minute of downtime.
+survive deploys. With a disk, Render stops the old instance before it starts
+the new one, so a deploy means downtime. On Nov 18 it took about 5 minutes
+from the push until the site answered normally again, with failed health
+checks and some 502 errors along the way. Deploy when few people are using
+the site, then run `python3 scripts/check_live_majors.py`.
 
 Settings (Render: **Environment**; `.env.example` lists them too):
 
@@ -409,14 +418,22 @@ history.
 **Windows PowerShell**
 
 ```powershell
-$env:ADMIN_TOKEN = Read-Host "Admin token"
+# -AsSecureString hides what you type; the second line turns it back into text for this window only
+$typed = Read-Host "Admin token" -AsSecureString
+$env:ADMIN_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($typed))
 $site = "https://www.ezclass.win"   # www: ezclass.win only redirects, and curl drops the token when it follows a redirect
 $auth = @{ Authorization = "Bearer $env:ADMIN_TOKEN" }
 
 # visit stats for the last 14 days (days can be 1 to 90)
 Invoke-RestMethod -Uri "$site/api/admin/stats?days=14" -Headers $auth | ConvertTo-Json -Depth 6
 
-# new support messages, and reviews waiting for approval
+# every review (any status), newest first, as a table
+(Invoke-RestMethod -Uri "$site/api/admin/feedback?kind=reviews&limit=100" -Headers $auth).reviews | Format-Table id, created_at, status, rating, display_name, comment -Wrap
+
+# support messages from the last 30 days, newest first
+(Invoke-RestMethod -Uri "$site/api/admin/feedback?kind=support&days=30" -Headers $auth).support | Format-Table id, created_at, status, kind, course, section, email, message -Wrap
+
+# only new support messages, and only reviews waiting for approval
 Invoke-RestMethod -Uri "$site/api/admin/feedback?status=new" -Headers $auth | ConvertTo-Json -Depth 6
 Invoke-RestMethod -Uri "$site/api/admin/feedback?status=pending" -Headers $auth | ConvertTo-Json -Depth 6
 
@@ -440,7 +457,11 @@ SITE=https://www.ezclass.win   # www: ezclass.win only redirects, and curl drops
 # visit stats for the last 14 days (days can be 1 to 90)
 curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/stats?days=14" | python3 -m json.tool
 
-# new support messages, and reviews waiting for approval
+# every review (any status), and support messages from the last 30 days, newest first
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/feedback?kind=reviews&limit=100" | python3 -m json.tool
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/feedback?kind=support&days=30" | python3 -m json.tool
+
+# only new support messages, and only reviews waiting for approval
 curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/feedback?status=new" | python3 -m json.tool
 curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$SITE/api/admin/feedback?status=pending" | python3 -m json.tool
 
@@ -450,9 +471,17 @@ curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: applic
 curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" -d '{"status":"done"}' "$SITE/api/admin/support/7"
 ```
 
-`/api/admin/feedback` takes `status=pending|approved|hidden` for reviews or
-`new|done` for messages; with no status it returns both lists. A review can be
-set to `approved`, `hidden` or back to `pending`; a message to `done` or `new`.
+`/api/admin/feedback` is read-only and lists newest first. It takes
+`kind=reviews|support` for just one list (none = both), `status=pending|approved|hidden`
+for reviews or `new|done` for messages (none = every status), `days=N` for only the
+last N days (1 to 365, UTC, today counts as day 1; none = all time) and `limit=N`
+for at most N of each list (1 to 1000, default 200). A review can be set to
+`approved`, `hidden` or back to `pending`; a message to `done` or `new`.
+
+Where they are stored: reviews and support messages live in their own SQLite
+file, `FEEDBACK_DB_PATH` (on Render `/data/feedback.db`, on the persistent disk,
+so they survive deploys). Visit counts are in `ANALYTICS_DB_PATH`
+(`/data/analytics.db`). Neither file is in git or in the Docker image.
 
 ### Before you share it with students
 
@@ -546,8 +575,8 @@ skipped otherwise). To run only those: `node --test tests/js/*.test.mjs`.
 
 ### Before adding accounts
 
-Logins and saved schedules will need a hosted database (Render Postgres, a
-MySQL host, AWS RDS, etc.) that survives redeploys. A SQLite file inside the
+Logins and saved schedules will need a hosted database (for example Render
+Postgres or AWS RDS) that survives redeploys. A SQLite file inside the
 container gets wiped on every deploy, so it only works for the read-only class
 data and (with a volume) the visit counts.
 
@@ -557,8 +586,10 @@ data and (with a volume) the visit counts.
   first, see above). Plans live in the browser for now.
 - Auto-build ("Build my schedule" from ticked courses), .ics export, print view,
   comparing plans side by side, share links and busy times (next round)
-- More majors (Business Marketing and Mechanical Engineering are listed as coming soon)
-- Sections for many required courses (data entry is still in progress)
+- More majors: 58 of the catalog's 188 bachelor's programs are live, the rest
+  are not loaded yet
+- Times for the 679 sections the export lists without days or times ("Time
+  not listed yet"), and other campuses (only the main campus is loaded)
 
 ## AI usage
 

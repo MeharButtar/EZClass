@@ -10,7 +10,7 @@ Rows read:            8083  (the title line says 8083: matches)
     same subject, number and section as a lower Class Nbr: 3 rows
     thesis or individual study: 439 rows
   check: 6910 + 1173 = 8083 (adds up)
-Sections in the file: 4700  (GLBL 350, IVC 218, SDSU 5961)
+Sections in the file: 6529  (GLBL 350, IVC 218, SDSU 5961)
 Sections skipped:     1009
     campus GLBL: 350
     campus IVC: 218

@@ -152,6 +152,14 @@ BASE_QUERY = """
 """
 
 
+def professor_filter(count):
+    """The condition for sections taught by any of `count` professor ids (one ? each).
+    IN (subquery) lets SQLite start from idx_section_instructors_professor; an
+    EXISTS per section made it scan every section."""
+    return ("s.section_id IN (SELECT i.section_id FROM section_instructors i "
+            f"WHERE i.professor_id IN ({','.join('?' * count)}))")
+
+
 @sections_bp.route("/api/sections", methods=["GET"])
 def search_sections():
     """
@@ -211,8 +219,7 @@ def search_sections():
         if not people:
             conn.close()
             return jsonify([])
-        conditions.append("EXISTS (SELECT 1 FROM section_instructors i WHERE i.section_id = s.section_id "
-                          f"AND i.professor_id IN ({','.join('?' * len(people))}))")
+        conditions.append(professor_filter(len(people)))
         params.extend(people)
 
     q = request.args.get("q")

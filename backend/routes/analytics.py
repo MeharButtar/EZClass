@@ -73,15 +73,22 @@ def db_path():
     return os.environ.get("ANALYTICS_DB_PATH") or DEFAULT_DB_PATH
 
 
+_prepared = set()   # files this worker process already set up
+
+
 def get_connection():
-    # Creating the table on every connection (IF NOT EXISTS, so it's cheap) means a
-    # deleted or freshly mounted file just starts over instead of failing until a restart.
+    # WAL mode and the table are set up once per file per worker, not on every request
+    # (that extra locking made a few writes time out in a burst). A deleted or freshly
+    # mounted file is set up again, so it starts over instead of failing until a restart.
     path = db_path()
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    fresh = path not in _prepared or not os.path.exists(path)
     conn = sqlite3.connect(path, timeout=5)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")   # readers don't block the writer
-    conn.executescript(SCHEMA)
+    if fresh:
+        conn.execute("PRAGMA journal_mode=WAL")   # readers don't block the writer; stays set in the file
+        conn.executescript(SCHEMA)
+        _prepared.add(path)
     return conn
 
 
@@ -165,6 +172,7 @@ def record_event():
     if not within_rate_limit(visitor_id):
         return "", 429
 
+    conn = None
     try:
         conn = get_connection()
         conn.execute(
@@ -176,11 +184,13 @@ def record_event():
             ),
         )
         conn.commit()
-        conn.close()
     except (sqlite3.Error, OSError):
         # most likely the volume isn't writable; say so in the logs, the page doesn't care
         current_app.logger.exception("could not save analytics event to %s", db_path())
         return "", 503
+    finally:
+        if conn is not None:
+            conn.close()
     return "", 204
 
 
@@ -214,7 +224,17 @@ def stats():
     week_ago = (today - datetime.timedelta(days=6)).isoformat()
 
     conn = get_connection()
+    try:
+        result = summary(conn, days, today, since, week_ago)
+    finally:
+        conn.close()
+    response = jsonify(result)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
+
+def summary(conn, days, today, since, week_ago):
+    """The numbers /api/admin/stats returns, read with conn."""
     def one(sql, *params):
         return conn.execute(sql, params).fetchone()[0]
 
@@ -272,7 +292,4 @@ def stats():
             SELECT device, COUNT(DISTINCT visitor_id) FROM events
             WHERE ts >= ? GROUP BY device""", since),
     }
-    conn.close()
-    response = jsonify(result)
-    response.headers["Cache-Control"] = "no-store"
-    return response
+    return result

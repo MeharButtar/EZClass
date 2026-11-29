@@ -1,11 +1,8 @@
 """
 Database connection + load helpers.
 
-Local dev uses SQLite (zero setup, same SQL you'll run in MySQL Workbench
-later). To move to real MySQL, only this file needs to change: swap
-sqlite3 for a MySQL driver (e.g. mysql-connector-python or PyMySQL) and
-update DB_PATH -> connection credentials. The schema.sql file is already
-written to be portable (see notes at its bottom).
+The class database is SQLite, locally and on the live site. It is built from
+the CSVs (build_database) and the app only reads it.
 """
 
 import csv
@@ -294,13 +291,23 @@ def database_has_data():
         return False   # no sections table yet, or not a database at all
 
 
+def analyze():
+    """Saves table statistics (sqlite_stat1) so SQLite picks good query plans.
+    Only for the class database; it is built once and then only read."""
+    conn = get_connection()
+    conn.execute("ANALYZE")
+    conn.commit()
+    conn.close()
+
+
 def build_database(data_dir):
-    """Wipes and reloads everything: schema, class CSVs from data_dir, GE data."""
+    """Wipes and reloads everything: schema, class CSVs from data_dir, GE data, majors, then ANALYZE."""
     init_schema()
     load_csvs(data_dir)
     upgrade_sections()   # one-meeting CSVs (the placeholder data) get their meetings here
     load_ge()
     load_majors()
+    analyze()
 
 
 def ensure_database():

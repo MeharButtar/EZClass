@@ -1,6 +1,5 @@
--- SDSU Class Scheduler — Database Schema (Phase 1)
--- Written to run on SQLite for local dev; syntax is portable to MySQL with
--- minor tweaks (see notes at the bottom).
+-- EzClass class database schema (SQLite). backend/models/db.py builds it from
+-- the CSVs in data/cleaned, data/ge and data/majors, then runs ANALYZE.
 
 DROP TABLE IF EXISTS major_requirements;
 DROP TABLE IF EXISTS majors;
@@ -98,6 +97,7 @@ CREATE TABLE sections (
     FOREIGN KEY (room_id) REFERENCES rooms(room_id)
 );
 
+-- Created in Phase 1 for student accounts. Empty and not used by the app yet.
 CREATE TABLE students (
     student_id  INTEGER PRIMARY KEY AUTOINCREMENT,
     first_name  TEXT NOT NULL,
@@ -106,6 +106,7 @@ CREATE TABLE students (
     major       TEXT
 );
 
+-- Created in Phase 1 for student accounts. Empty and not used by the app yet.
 -- Junction table: many-to-many between students and sections
 CREATE TABLE enrollments (
     enrollment_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -190,11 +191,3 @@ CREATE INDEX idx_sections_course ON sections(course_id);
 CREATE INDEX idx_sections_professor ON sections(professor_id);
 CREATE INDEX idx_course_ge_course ON course_ge(subject, catalog_num);
 CREATE INDEX idx_course_ge_area ON course_ge(area_code);
-
--- ---------------------------------------------------------------------
--- MySQL notes (for when the team moves this into Workbench):
---   - Replace "INTEGER PRIMARY KEY AUTOINCREMENT" with
---     "INT AUTO_INCREMENT PRIMARY KEY" and column type INT.
---   - TEXT stays TEXT/VARCHAR(n) as appropriate (e.g. VARCHAR(100)).
---   - Everything else (FOREIGN KEY, UNIQUE, INDEX) is valid MySQL as-is.
--- ---------------------------------------------------------------------
