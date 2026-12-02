@@ -123,10 +123,10 @@ SPECIAL = re.compile(r"Credential|\bITEP\b|Honors|Second Bachelor|Registered Nur
 
 # h2 blocks that are not course requirements: their text goes to the report as major notes
 NOTE_BLOCKS = re.compile(r"general education|graduation writing|master plan|impacted|major restriction|advising"
-                         r"|roadmap|time limitation|\bminor\b|recommend|^notes?$", re.I)
+                         r"|roadmap|time limitation|prescribed course sequence|\bminor\b|recommend|^notes?$", re.I)
 # "Prior approval ... is required to allow the following courses to fulfill ...": a list of courses that can
 # count with approval, not a requirement
-APPROVAL_LIST = re.compile(r"\bapproval\b.*\b(?:allow|count|fulfill)|\b(?:courses|units)\b[^.]*\bmay be (?:applied|counted)"
+APPROVAL_LIST = re.compile(r"\bapproval\b.*\b(?:allow|count|fulfill)|\b(?:courses|units)\b[^.]*\b(?:may|can) be (?:applied|counted)"
                            r"\s+(?:to|towards)\b", re.I)
 # an h2 that is a requirement with no courses: a section with only its note (shown to the student)
 LANGUAGE_BLOCK = re.compile(r"language requirement|abroad requirement|auxiliary discipline", re.I)
@@ -144,7 +144,8 @@ ANY_RANGE = re.compile(r"^\(?any\s+(\d)00-level\s+([a-z ]+?)\s+courses?\)?\.?$",
 # to be confirmed with the department), the list as the catalog writes it in the note
 COMPETENCY_BLOCK = re.compile(r"competency requirement", re.I)
 # 'Emphasis in Bioengineering' over the whole program (Preparation, Major ... one level down)
-EMPHASIS_WRAPPER = re.compile(r"^(?:emphasis|specialization|concentration|option)\s+in\b", re.I)
+EMPHASIS_WRAPPER = re.compile(r"^(?:(?:emphasis|specialization|concentration|option)\s+in\b"
+                              r"|basic requirements for all students$)", re.I)
 GWAR_BLOCK = re.compile(r"graduation writing", re.I)
 
 GRADE_C = re.compile(r"must be completed with a grade of C \(2\.0\) or better\.?\s*These courses cannot be taken "
@@ -155,19 +156,22 @@ CROSS_NOTE = "Cross-listed"
 
 COURSE_TEXT = re.compile(r"^([A-Z][A-Z ]*?)\s+(\d{1,3}[A-Z]{0,3})\s+-\s+(.+)$")
 UNITS_ONLY = re.compile(r"^\(?\s*(\d+)(?:\s*[-–]\s*(\d+))?\s+units?\s*\)?\.?$", re.I)
-UNITS_MINIMUM = re.compile(r"^(?:a\s+)?minimum of\s+(\d+)\s+(?:upper[- ]division\s+)?units?(?:\s+to include)?:?$", re.I)
+UNITS_MINIMUM = re.compile(r"^(?:a\s+)?minimum of\s+(\d+)\s+(?:upper[- ]division\s+)?units?(?:\s+to include)?:?$"
+                           r"|^\(\s*(\d+)\s+minimum\s+units?\s*\)$", re.I)      # '(28 minimum units)'
 UNIT_AMOUNT = re.compile(r"\b(\d+)(?:\s*[-–]\s*(\d+))?\s+units?\b", re.I)
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
                 "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
-                "seventeen": 17, "eighteen": 18, "twenty": 20}
+                "seventeen": 17, "eighteen": 18, "twenty-one": 21, "twenty-four": 24, "twenty-seven": 27,
+                "twenty": 20, "thirty": 30}
 UNIT_WORDS = re.compile(r"\b(\d+|" + "|".join(NUMBER_WORDS) + r")(?:\s*[-–]\s*(\d+))?\s+units?\b", re.I)
 
 # sentences in a block's paragraphs, sorted by read_rule_text
 TOTAL_SENTENCE = re.compile(r"^(?:the major requires\s+)?(?:a\s+)?(minimum of\s+)?(\d+)(?:\s*[-–]\s*(\d+))?\s+"
                             r"(?:upper[- ]division\s+)?(?:[A-Za-z]+\s+(?:\([A-Z]+\)\s+)?)?units?\s*(?:\([^)]*\)\s*)?"
-                            r"(?:in\s+[A-Za-z ]+?\s+)?(?:to include|consisting of|selected with\b[^.:]*?\bto include|:)",
+                            r"(?:in\s+[A-Za-z ]+?\s+)?(?:,\s*in a prescribed course sequence,\s*)?"
+                            r"(?:to include|consisting of|selected with\b[^.:]*?\bto include|:)",
                             re.I)
-NO_CRNC = re.compile(r"(?:these courses )?(?:cannot|may not) be taken (?:for )?(?:credit/\s*no credit\s*)?\(?Cr/\s*NC\)?",
+NO_CRNC = re.compile(r"(?:these courses )?(?:cannot|may not) be taken (?:for )?(?:credit\s*/\s*no credit\s*)?\(?Cr\s*/\s*NC\)?",
                      re.I)
 # a grade rule anywhere in a course's text: '(must be completed with a grade of C (2.0) or better)'
 GRADE_ANY = re.compile(r"(?:must be completed )?with a grade (?:of )?([BC]-?) \(\d\.\s?\d\) or (?:higher |better)+", re.I)
@@ -186,13 +190,13 @@ COURSE_CODE = re.compile(r"\b([A-Z][A-Z ]*?[A-Z])\s+(\d{3}[A-Z]?)\b")
 FILLER = re.compile(r"^(?:required (?:upper division )?courses in the major|but not both|and|or|choose one"
                     r"|and one course selected from)\s*[:.]?$", re.I)
 NOTE_HEADING = re.compile(r"^(?:notes?|recommended(?: courses)?)$", re.I)
-RECOMMENDED = re.compile(r"^recommended\b", re.I)
+RECOMMENDED = re.compile(r"^(?:recommended|suggested)\b", re.I)
 # "... Electrical Engineering laboratory electives: 2 units selected from ..." inside an electives rule
 LAB_RULE = re.compile(r"\blaboratory electives:\s*(\d+)(?:\s*[-–]\s*(\d+))?\s+units?\b", re.I)
 LAB_SECTION = "Laboratory Electives"
 FOOTNOTE = re.compile(r"^([*°†‡^]+)\s*(\S.*)$", re.S)
 # "12 units selected from:" over an h3 course list: that list is a units pool
-POOL_SENTENCE = re.compile(r"\b(?:selected|chosen)\s+(?:with\s+[^.:]*?\s+)?from\b|\bfrom the following\b"
+POOL_SENTENCE = re.compile(r"\b(?:selected|chosen|assigned)\s+(?:with\s+[^.:]*?\s+)?from\b|\bfrom the following\b"
                            r"|\bmust be taken from\b", re.I)
 POOL_ONLY = re.compile(r"^\(?(?:\d+|" + "|".join(NUMBER_WORDS) + r")(?:\s*[-–]\s*\d+)?\s+units?\)?(?:\s+of\s+[^:.]*?)?"
                        r"\s+selected (?:with\s+[^.:]*?\s+)?from(?: the following)?:?$", re.I)
@@ -200,13 +204,20 @@ POOL_ONLY = re.compile(r"^\(?(?:\d+|" + "|".join(NUMBER_WORDS) + r")(?:\s*[-–]
 CHOOSE_SENTENCE = re.compile(r"^(?:select\s+|choose\s+|complete\s+)?((?:at least|a minimum of)\s+)?(\d+|one|two|three|four|five)"
                              r"\s+(?:of the following|(?:courses?\s+)?(?:selected\s+)?from\b|courses?\b(?!\s+in\b))", re.I)
 # "5-6 elective units" in an open rule (one word may sit between the number and "units")
-UNIT_WORDS_ADJ = re.compile(r"\b(\d+|" + "|".join(NUMBER_WORDS) + r")(?:\s*[-–]\s*(\d+))?\s+(?:[a-z]+\s+)?units?\b", re.I)
+UNIT_WORDS_ADJ = re.compile(r"\b(\d+|" + "|".join(NUMBER_WORDS) + r")(?:\s*[-–]\s*(\d+))?\s+"
+                            r"(?:additional\s+(?:(?:upper|lower)[- ]division\s+)?|(?:upper|lower)[- ]division\s+|[a-z]+\s+)?"
+                            r"units?\b", re.I)
 # department words for "Nine units of 300- to 500-level finance courses" (no subject code on the page)
 SUBJECT_WORDS = {"accounting": "ACCTG", "finance": "FIN", "marketing": "MKTG", "management": "MGT",
                  "information systems": "MIS", "economics": "ECON", "psychology": "PSY", "biology": "BIOL",
                  "chemistry": "CHEM", "mathematics": "MATH", "communication": "COMM", "sociology": "SOC",
                  "political science": "POL S", "journalism and media studies": "JMS",
-                 "learning design and technology": "LDT", "computer science": "CS", "statistics": "STAT"}
+                 "learning design and technology": "LDT", "computer science": "CS", "statistics": "STAT", "art": "ART", "english and comparative literature": "ECL",
+                 "public administration": "P A",
+                 "social work": "SWORK", "philosophy": "PHIL", "history": "HIST",
+                 "spanish": "SPAN", "greek": "CLASS", "latin": "CLASS",
+                 "comparative literature": "ECL", "theatre": "THEA", "religious studies": "REL S",
+                 "music": "MUSIC", "dance": "DANCE", "physics": "PHYS", "astronomy": "ASTR"}
 
 
 def clean(text):
@@ -322,6 +333,11 @@ def find_poid(text, comments, url=None):
     m = re.search(r'rel="canonical"[^>]*href="[^"]*poid=(\d+)', text)
     if m:
         return m.group(1), None
+    # the page's own print link ('preview_program.php?catoid=12&poid=12540&print'); links inside the requirements
+    # can point at other programs in older catalogs (International Business: poid 8288, catoid 9)
+    m = re.search(r"preview_program\.php\?catoid=(\d+)&(?:amp;)?poid=(\d+)&(?:amp;)?print\b", text)
+    if m:
+        return m.group(2), m.group(1)
     counts = collections.Counter(re.findall(r"preview_program\.php\?catoid=\d+&(?:amp;)?poid=(\d+)[^\"']*returnto", text))
     return (counts.most_common(1)[0][0], None) if counts else (None, None)
 
@@ -346,7 +362,19 @@ def parse_course(li):
     span = re.fullmatch(r"(\d+)-(\d+)", units)
     if taken and span and int(span.group(1)) <= number(taken.group(1)) <= int(span.group(2)):
         units = str(number(taken.group(1)))     # 'TE 362 Units: 1-4 (3 units)': the major takes it for 3
+    least = re.match(r"\((?:minimum\s+)?(\d+|" + "|".join(NUMBER_WORDS) + r")\s+units?\)", extra, re.I)
+    if least and re.fullmatch(r"\d+", units or "") and number(least.group(1)) > int(units):
+        units = str(number(least.group(1)))     # 'DANCE 242 Units: 3 (nine units)': repeated for 9
+    elif least and span and int(span.group(1)) <= number(least.group(1)):
+        units = str(number(least.group(1)))     # 'DANCE 346 Units: 1-3 (six units)' is over; '(3 units) ...' fits
     return {"subject": subject, "catalog_num": num, "title": title, "units": units, "extra": extra}
+
+
+TRAILING_RULE = re.compile(r"(?<=[.)])\s+((?:\d+|" + "|".join(NUMBER_WORDS) + r")\s+units?\s+of\s.*?Units:\s*[\d–-]+)$",
+                           re.I)
+
+
+UNLINKED_COURSE = re.compile(r"^([A-Z][A-Z ]{0,6}?)\s+(\d{3}[A-Z]?)\s+-\s+(.+?)\s+Units:\s*(\d+(?:\s*-\s*\d+)?)\s*(or)?$")
 
 
 def read_blocks(root):
@@ -361,12 +389,37 @@ def read_blocks(root):
             if "acalog-course" in cls:
                 course = parse_course(li)
                 items.append(("course", course) if course else ("text", li.text()))
+                if course and re.fullmatch(r"also listed as:?", course["extra"].strip(), re.I):
+                    course["extra"] = ""                  # 'ENV S 100 ... also listed as' then SUSTN 100
+                    items.append(("also", None))
+                    continue
+                tail = course and TRAILING_RULE.search(course["extra"])
+                if tail:
+                    # 'PSY 230 ... But not both. Three units of lower division Art electives Units: 3' (one li):
+                    # the electives rule is its own line in the list
+                    course["extra"] = course["extra"][:tail.start()].strip()
+                    items.append(("text", tail.group(1)))
+            elif "acalog-adhoc" in cls and UNLINKED_COURSE.match(li.text().strip()):
+                # 'GEOL 101 - Dynamics of the Earth Laboratory Units: 1' typed in, not linked: still a course
+                m = UNLINKED_COURSE.match(li.text().strip())
+                items.append(("course", {"subject": m.group(1).strip(), "catalog_num": m.group(2).upper(),
+                                         "title": m.group(3).strip(), "units": m.group(4).replace(" ", ""),
+                                         "extra": ""}))
+                if m.group(5):
+                    items.append(("or", None))
             elif "acalog-adhoc" in cls:
                 t = li.text().strip().lower()
                 items.append(("or", None) if t == "or" else ("also", None) if t == "also listed as"
                              else ("sep", None) if not t else ("text", li.text()))
             else:
                 items.append(("text", li.text()))
+        for n, (k, _) in enumerate(items):
+            # 'also listed as' between two different courses (DANCE 390 ... DANCE 442) is a slip: not a cross-listing
+            if k == "also" and 0 < n < len(items) - 1:
+                prev = next((v for kk, v in reversed(items[:n]) if kk == "course"), None)
+                nxt = items[n + 1][1] if items[n + 1][0] == "course" else None
+                if prev and nxt and subject_key(prev["subject"]) == subject_key(nxt["subject"]):
+                    items[n] = ("sep", None)
         blocks.append({
             "level": int(heading.tag[1]) if heading else 0,
             "heading": heading.text() if heading else "",
@@ -412,7 +465,7 @@ def stated_units(paragraph):
         return low, int(m.group(2) or low), "exact"
     m = UNITS_MINIMUM.match(paragraph)
     if m:
-        return int(m.group(1)), None, "minimum"
+        return int(m.group(1) or m.group(2)), None, "minimum"
     return None
 
 
@@ -433,12 +486,19 @@ def read_rule_text(prog, heading, paras):
         if s and out["stated"] is None:
             out["stated"] = s
             continue
-        lead = re.match(r"^\(\s*(\d+)(?:\s*[-–]\s*(\d+))?\s+units?\s*\)\s+(\S.*)$", p, re.I | re.S)
+        lead = re.match(r"^\((?:\s*complete [^:()]+:)?\s*(\d+)(?:\s*[-–]\s*(\d+))?\s+units?\s*\)\s+(\S.*)$", p, re.I | re.S)
         if lead and out["stated"] is None:
             low = int(lead.group(1))
             out["stated"] = (low, int(lead.group(2) or low), "exact")
             p = lead.group(3)
         for sent in sentences(p):
+            least = re.match(r"^a minimum of (\d+) (?:upper[- ]division )?units?\b(?! to include)", sent, re.I)
+            if least and out["stated"] is None and not TOTAL_SENTENCE.match(sent):
+                # 'A minimum of 27 upper division units.' / '... units selected from:' / '... in history with at
+                # least nine ...': the total; the sentence stays for its rule
+                out["stated"] = (int(least.group(1)), None, "minimum")
+                if re.search(r"\bselected from:?$", sent, re.I):
+                    out["list_pool"] = (least.group(1), "")      # the list under it is the pool
             only = stated_units(sent) if out["stated"] is None else None
             if only:
                 out["stated"] = only
@@ -447,6 +507,29 @@ def read_rule_text(prog, heading, paras):
             if t and out["stated"] is None:
                 low = int(t.group(2))
                 out["stated"] = (low, None, "minimum") if t.group(1) else (low, int(t.group(3) or low), "exact")
+                part = re.match(r"^\s*(\d+|" + "|".join(NUMBER_WORDS) + r")\s+units?\s+of\s+([a-z ]+?)\.?$",
+                                sent[t.end():], re.I)
+                core = re.search(r"\b(\d+|" + "|".join(NUMBER_WORDS) + r")\s+(?:upper[- ]division\s+)?([a-z]+)\s+units?\s+"
+                                 r"selected from\b", sent[t.end():], re.I)
+                if part:
+                    # '... 30 upper division units in art to include six units of art history' over a list:
+                    # the list is a pool of those units
+                    out["list_pool"] = (str(number(part.group(1))), part.group(2).strip().title())
+                elif re.match(r"^\s*(?:\d+|" + "|".join(NUMBER_WORDS) + r")\s+units?\s+selected\s+from\b",
+                              sent[t.end():], re.I):
+                    # 'A minimum of 15 units to include nine units selected from' over one list: the list is the
+                    # pool for the whole total (the rest is not named anywhere else), the sentence its note
+                    out["list_pool"] = (str(low), "")
+                    prog.section_note(heading, sent.rstrip(":"))
+                elif core:
+                    # '... to include three units of international experience and nine upper division core units
+                    # selected from three different departments:' the list is a pool of the core units
+                    out["list_pool"] = (str(number(core.group(1))), core.group(2).title() + " Courses")
+                    prog.section_note(heading, sent[t.end():].strip().rstrip(":"))
+                    other = sent[t.end():core.start()]
+                    extra = UNIT_WORDS.search(other)
+                    if extra:
+                        prog.flag(f"'{heading}': \"{other.strip()}\" names units with no list; not counted. Check it.")
                 continue
             g = BLOCK_GRADE.search(sent)
             if NO_CRNC.search(sent) or g:
@@ -473,6 +556,13 @@ def parse_open(text, upper=False):
     {units, subjects, min, max, guessed, excluded, exclude, exclude_list}; None when the text is not one such rule.
     upper: the heading above says 'upper division', so no range in the text means 300-599.
     exclude_list: the sentence ends 'excluding:', so the list under it is what does not count."""
+    text = re.sub(r"\b(\w+)-(units?)\b", r"\1 \2", text)      # 'A three-unit course in statistics'
+    text = re.sub(r"^[\s•·\-–]+", "", text)                    # '• Four units of upper division Music electives'
+    nums = "|".join(NUMBER_WORDS)
+    text = re.sub(rf"\b({nums}|\d+)\s+or\s+({nums}|\d+)\s+units\b",
+                  lambda m: f"{number(m.group(1))}-{number(m.group(2))} units", text, flags=re.I)   # 'Two or three units'
+    if re.search(r"\bor related (?:areas|fields|disciplines)\b", text, re.I):
+        return None          # 'in physics or related areas ... approved by the adviser': not one subject
     amounts = UNIT_WORDS_ADJ.findall(text)
     lead = re.match(r"\s*(?:an?\s+additional\s+|additional\s+|a minimum of\s+)?" + UNIT_WORDS_ADJ.pattern, text, re.I)
     amount = r"\b(\d+|" + "|".join(NUMBER_WORDS) + r")(?:\s*[-–]\s*(\d+))?\s+(?:additional\s+)?units?\s+of\s+(?:additional\s+)?"
@@ -484,29 +574,38 @@ def parse_open(text, upper=False):
     a, b = (words.group(1), words.group(2)) if words and len(amounts) != 1 and not lead else amounts[0]
     m = re.search(r"\bnumbered\s+(\d{3})\s*[-–]\s*(\d{3})\b", text)
     n = re.search(r"\b(\d)00-?\s*(?:to|or|through|and)\s+(\d)00-level\b", text)
-    coded = re.search(r"\b([A-Z]{2,6})\s+(\d{3})\s+to\s+(\d{3})\b", text)        # 'CFD 300 to 599'
+    coded = re.search(r"\b([A-Z]{2,6})\s+(\d{3})\s*(?:to|-|–)\s*(?:[A-Z]{2,6}\s+)?(\d{3})\b", text)
+    # 'CFD 300 to 599', 'ART 300 - ART 599'
     if m:
         low, high = int(m.group(1)), int(m.group(2))
     elif n:
         low, high = int(n.group(1)) * 100, int(n.group(2)) * 100 + 99
     elif coded:
         low, high = int(coded.group(2)), int(coded.group(3))
+    elif re.search(r"\blower[- ]division\b", text, re.I):
+        low, high = 100, 299
     elif re.search(r"\bupper[- ]division\b", text, re.I) or upper:
         low, high = 300, 599
+    elif re.search(r"\bunits?\s+(?:of\s+(?:" + SUBJECT_NAMES + r")\s+electives|course\s+in\s+(?:" + SUBJECT_NAMES
+                   + r"))\b", text, re.I):
+        low, high = 100, 599                   # 'Three Units of Art Electives': any level
     else:
         return None
-    subjects = re.findall(r"\(([A-Z]{2,6})\)\s+(?:courses|electives|coursework)\b", text)
+    subjects = (re.findall(r"\(([A-Z](?:[A-Z ]{0,5}[A-Z]))\)(?:\s+(?:courses|electives|coursework)\b|,)", text)
+                or re.findall(r"\bunits?\s+in\s+[A-Z][A-Za-z ]+\(([A-Z]{2,6})\)", text))   # 'units in Anthropology (ANTH)'
     if coded and not subjects:
         subjects = [coded.group(1)]
     guessed = False
     if not subjects:
         lowered = text.lower()
-        tail = re.search(r"\b(?:coursework|courses|electives?)\s+in\s+(.+)$", lowered)
+        tail = (re.search(r"\b(?:coursework|courses?|electives?|units)\s+in\s+(.+)$", lowered)
+                or re.search(r"\bunits?\s+of\s+(?:upper|lower)[- ]division\s+((?:greek|latin)\b.*)$", lowered))
         subjects = [s for w, s in SUBJECT_WORDS.items()
                     if re.search(rf"\b{w}\s+(?:courses|electives|coursework)\b", lowered)
                     or (tail and re.search(rf"\b{w}\b", tail.group(1)))]
         guessed = True
-    if not subjects or (len(subjects) > 1 and not re.search(r"\bor\b", text)):
+    subjects = list(dict.fromkeys(subjects))       # 'Greek or Latin': both CLASS
+    if not subjects or (len(subjects) > 1 and not re.search(r"\bor\b|,\s*and\b", text)):
         return None
     units = str(number(a)) + (f"-{b}" if b else "")
     excluded = re.search(r"\b(?:excluding|except)\s+([^)]+?)\)?\.?$", text) or re.search(r"\(except\s+([^)]+)\)", text)
@@ -522,7 +621,7 @@ NUMBERED_RANGE = re.compile(r"\b(" + SUBJECT_NAMES + r")\s+courses\s+numbered\s+
                             r"(?:\s*\(except\s+([^)]*)\))?", re.I)
 UPPER_RANGE = re.compile(r"\ball\s+upper\s+division\s+(" + SUBJECT_NAMES + r")\s+courses(?!\s+numbered)"
                          r"(?:\s*\(except\s+([^)]*)\))?", re.I)
-CAPPED_LIST = re.compile(r"((?:[A-Z]{2,5}\s+\d{3}[A-Z]?\s*,?\s*)+)\(combined maximum of (\w+) units?\)")
+CAPPED_LIST = re.compile(r"((?:[A-Z]{2,5}\s+\d{3}[A-Z]?\s*,?\s*)+)\(combined maximum (?:of )?(\w+) units?\)")
 
 
 def parse_ranges(text):
@@ -568,7 +667,8 @@ def course_note(course, gwar_codes, footnotes=None, crnc=False, grade=""):
         grade, extra = g.group(1).upper(), clean(GRADE_ANY.sub("", extra))
     if NO_CRNC.search(extra):
         crnc, extra = True, clean(NO_CRNC.sub("", extra))
-    if re.fullmatch(r"[\W_]*", extra) or re.fullmatch(r"\(?but not both\)?\.?\W*", extra, re.I):
+    extra = clean(re.sub(r"\[\s*\]|\(\s*\)", "", extra))
+    if re.fullmatch(r"[\W_]*(?:and|complete(?: with)?)?[\W_]*", extra, re.I) or re.fullmatch(r"\(?but not both\)?\.?\W*", extra, re.I):
         extra = ""                                     # only brackets left, or 'but not both' (the pick-1 says it)
     if grade:
         parts.append(f"Grade of {grade} or better" + (", no Cr/NC" if crnc else ""))
@@ -767,20 +867,28 @@ def pick_from(sentence):
     return None
 
 
-HEADING_POOL = re.compile(r"^(?:and\s+)?(\d+|" + "|".join(NUMBER_WORDS) + r")(?:\s*[-–]\s*(\d+))?\s+units?\s+"
-                          r"(?:selected\s+)?from:?$", re.I)
+HEADING_POOL = re.compile(r"^(?:[A-Z]\.\s+)?(?:and\s+)?(\d+|" + "|".join(NUMBER_WORDS) + r")(?:\s*[-–]\s*(\d+))?\s+"
+                          r"(?:elective\s+)?units?\s+"
+                          r"(?:(?:selected\s+)?from(?:\s+the\s+following)?|of\s+[a-z ]+):?$", re.I)     # 'Six Units Selected from', 'Six Units of Art History'
 
 
 def pool_units_from(sentence):
     """'9-10 units of upper division major electives selected from:' -> '9-10'; None if not such a sentence."""
+    span = re.match(r"^(\d+|" + "|".join(NUMBER_WORDS) + r")\s+to\s+(\d+|" + "|".join(NUMBER_WORDS) + r")\s+units?\s+"
+                    r"(?:(?:selected\s+)?from|of)\b", sentence.strip(), re.I)
+    if span:
+        return f"{number(span.group(1))}-{number(span.group(2))}"      # 'Six to Seven Units Selected from'
+    sel = re.match(r"^\(?\s*select\s+(\d+|" + "|".join(NUMBER_WORDS) + r")\s+units?\s*\)?\.?:?$", sentence.strip(), re.I)
+    if sel:
+        return str(number(sel.group(1)))                               # '(Select 9 units)'
     h = HEADING_POOL.match(sentence.strip())
     if h:
         return str(number(h.group(1))) + (f"-{h.group(2)}" if h.group(2) else "")
-    amounts = UNIT_WORDS.findall(sentence)
+    amounts = UNIT_WORDS_ADJ.findall(sentence)
     if not POOL_SENTENCE.search(sentence) or not amounts or pick_from(sentence):
         return None
-    near = re.search(UNIT_WORDS.pattern + r"(?:\s+of\s+[^.:]*?)?\s+(?:may\s+(?:also\s+)?be\s+|must\s+be\s+)?"
-                     r"(?:(?:selected|chosen)\s+(?:with\s+[^.:]*?\s+)?from|taken\s+from)",
+    near = re.search(UNIT_WORDS_ADJ.pattern + r"(?:\s+of\s+[^.:]*?)?\s+(?:may\s+(?:also\s+)?be\s+|must\s+be\s+)?"
+                     r"(?:(?:selected|chosen|assigned)\s+(?:with\s+[^.:]*?\s+)?from|taken\s+from)",
                      sentence, re.I)
     if near:
         a, b = near.group(1), near.group(2)
@@ -810,10 +918,182 @@ def unwrap_emphasis(blocks):
             b["level"] -= 1
 
 
+ADDITIONAL_UNITS = re.compile(r"\b(\d+|" + "|".join(NUMBER_WORDS) + r")\s+(?:additional\s+)?units?\b", re.I)
+LIST_LABEL_RULE = re.compile(r"^(.*?)[\s:]+((?:complete|select|choose|take)\b.*)$", re.I)
+
+
+def split_labeled_lists(blocks):
+    """A list cut into named parts by plain text lines ('Ceramics', 'Photography' under 'Complete three courses
+    from one of the following depth tracks:'; 'Art History Elective Complete one course from the following:'):
+    each part becomes a block one level down, its label the heading, any rule after the label its text."""
+    out = []
+    for b in blocks:
+        items = b["items"]
+        cuts = []
+        for i, (kind, value) in enumerate(items):
+            text = value.strip() if kind == "text" and value else ""
+            if kind != "text" or not text or len(text) > 80 or COURSE_CODE.search(text) or FILLER.match(text) \
+                    or (UNIT_WORDS.search(text) and not HEADING_POOL.match(text)) \
+                    or (RECOMMENDED.match(text) and b["level"] >= 3 and not re.match(r"suggested", text, re.I)) \
+                    or ANY_RANGE.match(text):
+                continue
+            if i and items[i - 1][0] in ("or", "also"):
+                continue
+            if (text.endswith(",") or re.match(r"(?:and|or)\b", text, re.I)) and not HEADING_POOL.match(text):
+                continue      # 'And, depending on specific content,': more of the same list, not a new one
+            nxt = next((k for k, _ in items[i + 1:] if k != "sep"), None)
+            if nxt == "course":
+                cuts.append(i)
+        if not cuts or (b["level"] < 3 and not all(HEADING_POOL.match(items[c][1].strip())
+                                                   or re.match(r"suggested courses:?$", items[c][1].strip(), re.I)
+                                                   or re.match(r"select\s+\w+\s+from\b", items[c][1].strip(), re.I)
+                                                   for c in cuts)):
+            out.append(b)
+            continue
+        out.append(dict(b, items=items[:cuts[0]]))
+        used_labels = {}
+        for n, i in enumerate(cuts):
+            end = cuts[n + 1] if n + 1 < len(cuts) else len(items)
+            label = items[i][1].strip().rstrip(":")
+            used_labels[label] = used_labels.get(label, 0) + 1
+            if used_labels[label] > 1 and not HEADING_POOL.match(label):
+                label = f"{label} ({used_labels[label]})"     # two 'Select 2 from the following:' lists
+            m = LIST_LABEL_RULE.match(label)
+            heading, paras = (m.group(1).strip(), [m.group(2).strip() + ":"]) if m and m.group(1) else (label, [])
+            out.append({"level": b["level"] + 1, "heading": heading, "paras": paras,
+                        "items": items[i + 1:end]})
+    return out
+
+
+def option_chain(items):
+    """A run of 'A and B or C and D or ... or E' (at least three 'or' and one 'and'): the options, each a list of
+    courses (a cross-listed course stays with its option), and the other items. None if there is no such run."""
+    is_and = lambda k, v: k == "text" and (v or "").strip().lower() == "and"
+    best = None
+    start = 0
+    while start < len(items):
+        if items[start][0] != "course":
+            start += 1
+            continue
+        j, options, cur, ors, ands = start, [], [], 0, 0
+        while j < len(items):
+            k, v = items[j]
+            if k == "course":
+                if j and items[j - 1][0] == "also" and cur:
+                    v["_alias_of"] = app_code(cur[-1])     # 'ENV S 100 also listed as SUSTN 100': one course
+                cur.append(v)
+            elif k == "also" or k == "sep" and not cur:
+                pass
+            elif is_and(k, v):
+                ands += 1
+            elif k == "or":
+                ors += 1
+                options.append(cur)
+                cur = []
+            else:
+                break
+            j += 1
+            if k == "course" and j < len(items) and items[j][0] == "sep" and cur and ors and \
+                    (j + 1 >= len(items) or items[j + 1][0] not in ("or", "also") and not is_and(*items[j + 1])):
+                break
+        options.append(cur)
+        options = [o for o in options if o]
+        if options and len(options[0]) >= 2 and all(len(o) == 1 for o in options[1:]) and ands >= 1:
+            # 'COMM 371, RWS 390W and JMS 460 or JMS 462 or LING 352 or MKTG 373': the first courses are required,
+            # the last of them is one of the options
+            options = [options[0][:-1]] + [[options[0][-1]]] + options[1:]
+            if ors >= 2:
+                return "tail", options, items[:start] + items[j:]
+        if ors >= 3 and ands >= 1 and len(options) >= 4:
+            best = (start, j, options)
+            break
+        start = j if j > start else start + 1
+    if not best:
+        return None
+    s, e, options = best
+    return "any", options, items[:s] + items[e:]
+
+
+def sequence_choice(items, told=False):
+    """[A, B, or, C, D] where the courses say '(... sequence)': (left, right, other items) or None."""
+    kinds = [k for k, _ in items]
+    if kinds.count("or") != 1:
+        return None
+    j = kinds.index("or")
+    def run(part):
+        out = []
+        for k, v in part:
+            if k == "course":
+                out.append(v)
+            elif k != "sep" or out:
+                break
+        return out
+    left = run(list(reversed(items[:j])))[::-1]
+    right = run(items[j + 1:])
+    seq = lambda cs: len(cs) >= 2 and told or len(cs) >= 2 and all(re.search(r"\bsequence\b", c["extra"], re.I) for c in cs)
+    if not (seq(left) and seq(right)):
+        return None
+    ids = {id(c) for c in left + right}
+    rest = [(k, v) for k, v in items if not (k == "course" and id(v) in ids) and k != "or"]
+    return left, right, rest
+
+
+def drop_repeats(blocks):
+    """A list block that repeats an earlier one word for word (Social Work, Community Corrections: the
+    specialization under Major and again under its own heading): the repeat is skipped."""
+    seen, note_h2 = set(), False
+    for b in blocks:
+        if b["level"] in (0, 2):
+            note_h2 = bool(NOTE_BLOCKS.search(b["heading"]))
+        cs = tuple(f"{v['subject']} {v['catalog_num']}" for k, v in b["items"] if k == "course")
+        if b["level"] < 3 or not cs or note_h2:
+            continue
+        key = (b["heading"].strip().lower(), tuple(b["paras"]), cs)
+        if key in seen:
+            b["_consumed"] = True
+        seen.add(key)
+    # a whole h2 whose sub-headings and text repeat an earlier part ('Specialization in ...' after Major)
+    parts, i = [], 0
+    while i < len(blocks):
+        if blocks[i]["level"] in (0, 2) and blocks[i]["heading"]:
+            j = i + 1
+            while j < len(blocks) and blocks[j]["level"] not in (0, 2):
+                j += 1
+            sig = tuple((b["heading"].strip().lower(), tuple(b["paras"])) for b in blocks[i + 1:j])
+            if len(sig) >= 2 and any(sig == p[k:k + len(sig)] for p in parts for k in range(len(p) - len(sig) + 1)):
+                for b in blocks[i:j]:
+                    b["_consumed"] = True
+            if not NOTE_BLOCKS.search(blocks[i]["heading"]):
+                parts.append(sig)
+            i = j
+        else:
+            i += 1
+
+
+def attach_headless(blocks):
+    """A list with no heading right after a category list ('Social and Behavioral Sciences (6 units): GEOG 106',
+    then HIST 109, HIST 110, POL S 102 with no heading): part of that category, one level down; one course is
+    required, several are 'one course selected from'."""
+    last = None
+    for b in blocks:
+        if b["level"] == 0 and not b["heading"] and last and any(k == "course" for k, _ in b["items"]):
+            n = len([k for k, _ in b["items"] if k == "course"])
+            b.update(level=last["level"] + 1, heading=last["heading"],
+                     paras=b["paras"] + (["One course selected from:"] if n > 1 else []))
+            continue
+        if b["level"] >= 3 and b["heading"]:
+            last = b
+        elif b["level"] in (0, 2):
+            last = None
+
+
 def map_blocks(prog, blocks):
     blocks = [dict(b) for b in blocks]
     unwrap_emphasis(blocks)
+    attach_headless(blocks)
+    drop_repeats(blocks)
     footnotes = take_footnotes(blocks)
+    blocks = split_labeled_lists(blocks)
     gwar_codes = set()
     for b in blocks:
         if b["level"] == 2 and GWAR_BLOCK.search(b["heading"]):
@@ -828,6 +1108,9 @@ def map_blocks(prog, blocks):
     pending_pool = []         # pool rows waiting for pick_units, per parent heading
     course_rules = []         # ([app codes], sentence, section) to put on those courses' rows
     pool_ctx = None           # a pool section made from one list: deeper lists right after it join it
+    heading_pools = {}        # '{h2} Electives' -> how many heading pools have that name so far
+    h2_text = {}              # each h2's own text
+    below_rules = []          # rules with units whose lists come with the next rule ('... focus below')
     h2_upper = False          # the h2 text says 'upper division' (an open rule without a range is 300-599)
 
     def finish_parent():
@@ -919,13 +1202,19 @@ def map_blocks(prog, blocks):
                  for l in labels}
         if not all(units.values()):
             return False
-        for r in rows:
-            r.update(section=r["group_label"], pick_units=units[r["group_label"]])
         total = parent["units"]
         if total is None:
             amount = UNIT_WORDS.search(parent["rule"]) or UNIT_WORDS.search(parent["heading"])
             total = str(number(amount.group(1))) if amount else None
         left = (units_range(total)[0] - sum(units_range(u)[0] for u in units.values()) - parent["opens"]) if total else 0
+        if left > 0 and not parse_open(parent["rule"], True):
+            # '15 Units Selected from the Following Sequences' over sequences of '3 units selected from' each: the
+            # minimums leave units with no rule of their own, so it stays one pool of the total, a group per list
+            for r in rows:
+                r["note"] = join_note([r["note"], f"At least {units[r['group_label']]} units from {r['group_label']}"])
+            return False
+        for r in rows:
+            r.update(section=r["group_label"], pick_units=units[r["group_label"]])
         prog.section_note(labels[0], parent["rule"], first=True)
         opened = parse_open(parent["rule"], True) if left > 0 else None
         if opened:
@@ -939,14 +1228,18 @@ def map_blocks(prog, blocks):
 
     def pick_per_group(parent, rows):
         """'one course selected from Groups I, III, and IV': every group is a pick-1 group."""
+        rule = parent["rule"] or parent["heading"]    # 'One Course Selected from Each Sequence Below'
         if not re.search(r"\bone course (?:selected )?from (?:each of )?(?:the )?groups?\b"
-                         r"|\bone (?:[\w-]+\s+)?course in each of\b", parent["rule"], re.I):
+                         r"|\bone course (?:selected )?from each (?:sequence|group|area|category)\b"
+                         r"|^(?:three|3) units? from each of the following groups\b"
+                         r"|\bone (?:[\w-]+\s+)?course in each of\b", rule, re.I):
             return False
         for r in rows:
             r.update(rule="choose", pick_n="1", pick_units="", group_label=f"{r['group_label']} (pick 1)",
                      note=join_note([p for p in r["note"].split(". ") if not p.startswith("Or ")]))
-        prog.section_note(parent["heading"], parent["rule"], first=True)
-        prog.flag(f"'{parent['heading']}': \"{parent['rule']}\" read as pick 1 in each group.")
+        if parent["rule"]:
+            prog.section_note(parent["heading"], parent["rule"], first=True)
+        prog.flag(f"'{parent['heading']}': \"{rule}\" read as pick 1 in each group.")
         return True
 
     def pool_from_rule_text(parent):
@@ -1038,10 +1331,112 @@ def map_blocks(prog, blocks):
             rows.append(dict(base, subject=subject_key(subj), catalog_num=num, title=c.get("title", ""),
                              units=c.get("units", ""), _code=f"{label}: {subj} {num}"))
         prog.rows += rows
-        ranged_groups.append((h2, rows))
+        ranged_groups.append((h2, rows, sentence))
         prog.flag(f"'{label}' in {section}: \"{sentence}\" encoded as one open rule of "
                   f"{len(found['ranges'])} ranges" + (f" plus {len(found['listed'])} listed courses" if found["listed"]
                                                       else "") + "; check it.")
+
+    def named_text_rules(i, b, upper):
+        """Rule lines in a list that name the lists below ('3 units from Clay, Metal, and Wood', '9 additional units
+        in ONE of the areas: Clay, Metal, and Wood', '6 units of Art History'): those lists become one pool of the
+        units the lines add up to, each list a group. Other lines that read as an open rule ('6 units of any ART
+        electives') are open rows. Returns the items left."""
+        below = []
+        for nb in blocks[i + 1:]:
+            if nb["level"] <= b["level"]:
+                break
+            if nb["heading"] and any(k == "course" for k, _ in nb["items"]):
+                below.append(nb)
+        pools, left, opens_made = collections.OrderedDict(), [], []
+        for kind, value in b["items"]:
+            text = value.strip() if kind == "text" and value else ""
+            amount = ADDITIONAL_UNITS.search(text) if text else None
+            named = [nb for nb in below if re.search(rf"\b{re.escape(nb['heading'].strip())}\b", text, re.I)]
+            if amount and named:
+                key = tuple(id(nb) for nb in named)
+                entry = pools.setdefault(key, {"blocks": named, "units": 0, "text": []})
+                entry["units"] += number(amount.group(1))
+                entry["text"].append(text)
+                continue
+            opened = parse_open(text, upper) if amount and not named else None
+            if opened:
+                start = len(prog.rows)
+                open_row(b["heading"] or h2, text, opened)
+                opens_made.append(prog.rows[start])
+                continue
+            left.append((kind, value))
+        # 'A minimum of 30 upper division units in art to include:' lines that add up to less: the rest is any
+        # course of the open rule's range (any upper division art)
+        total = totals.get(h2)
+        placed = sum(e["units"] for e in pools.values()) + sum(units_range(r["pick_units"])[0] for r in opens_made if r)
+        if total and pools and opens_made and opens_made[-1] and placed < total[0]:
+            r = opens_made[-1]
+            r["pick_units"] = str(units_range(r["pick_units"])[0] + total[0] - placed)
+            r["note"] = join_note([r["note"], f"Plus the rest of the {total[0]} units"])
+            prog.flag(f"'{h2}': its lines add up to {placed} of {total[0]} units; the other {total[0] - placed} "
+                      f"are counted in '{r['group_label']}'. Check it.")
+        for entry in pools.values():
+            names = [nb["heading"].strip() for nb in entry["blocks"]]
+            name = names[0] if len(names) == 1 else ", ".join(names[:-1]) + ", and " + names[-1]
+            for nb in entry["blocks"]:
+                nb["_named_pool"] = (name, str(entry["units"]))
+            if len(names) > 1:
+                prog.section_note(name, "; ".join(entry["text"]))
+            prog.flag(f"'{name}': {entry['units']} units from the lists {', '.join(names)} (\"{'; '.join(entry['text'])}\"); "
+                      f"check it.")
+        return left
+
+    def focus_areas(i, b):
+        """International Business: '(Complete one of the following focus areas)' over areas that each say 'Two 300- or
+        400-level courses in finance, excluding' a list (or name their courses, Entrepreneurship): one open group,
+        a range per area with its own exclude list plus the named courses, the units of the courses asked for."""
+        ranges, listed, names, count = [], [], [], None
+        area = None
+        for nb in blocks[i + 1:]:
+            if nb["level"] <= b["level"]:
+                break
+            nb["_consumed"] = True
+            cs = [v for k, v in nb["items"] if k == "course"]
+            text = " ".join(nb["paras"] + [v for k, v in nb["items"] if k == "text" and v])
+            m = re.search(r"\b(\w+)\s+(\d)00-?\s*or\s+(\d)00-level\s+courses?\s+in\s+([A-Za-z ]+?),?\s+excluding\b"
+                          r"([^.]*)", text, re.I)
+            if nb["level"] == b["level"] + 1:
+                area = nb["heading"]
+                names.append(area)
+            if m:
+                word = m.group(4).strip()
+                subj = (subject_key(word) if re.fullmatch(r"[A-Z][A-Z ]{1,5}", word) else
+                        SUBJECT_WORDS.get(word.lower())
+                        or next((s for w, s in SUBJECT_WORDS.items() if word.lower().endswith(w)), None))
+                if not subj:
+                    prog.flag(f"'{area}': no subject code for \"{word}\"; check it.")
+                    continue
+                count = count or number(m.group(1))
+                # 'excluding ECON 495, 496, 499' in the text, or a list under it
+                in_text = [f"{subject_key(subj)} {n}" for n in re.findall(r"\b(\d{3}[A-Z]?)\b", m.group(5))]
+                ranges.append({"subjects": [subj], "min": int(m.group(2)) * 100, "max": int(m.group(3)) * 100 + 99,
+                               "exclude": in_text + [app_code(c) for c in cs]})
+            else:
+                listed += [c for c in cs if app_code(c) not in {app_code(x) for x in listed}]
+        if not ranges:
+            return
+        label = f"{b['heading']}: one focus area"
+        units = str(3 * (count or 2))
+        base = {"major_id": "", "section": b["heading"], "group_label": label, "rule": "open", "pick_n": "",
+                "pick_units": "", "subject": "", "catalog_num": "", "num_min": "", "num_max": "", "exclude": "",
+                "title": "", "units": "", "note": "", "_h2": h2, "_code": label}
+        note = (f"Complete one focus area ({', '.join(names)}): {count or 2} courses from the same area, "
+                f"300- or 400-level, except the excluded ones")
+        for n, r in enumerate(ranges):
+            prog.rows.append(dict(base, pick_units=units if n == 0 else "", subject=r["subjects"][0],
+                                  num_min=str(r["min"]), num_max=str(r["max"]), exclude="|".join(r["exclude"]),
+                                  note=note if n == 0 else ""))
+        for c in listed:
+            used_codes.add(code(c["subject"], c["catalog_num"]))
+            prog.rows.append(dict(base, subject=subject_key(c["subject"]), catalog_num=c["catalog_num"],
+                                  title=c["title"], units=c["units"], _code=f"{label}: {app_code(c)}"))
+        prog.flag(f"'{b['heading']}': one of {len(names)} focus areas, as one open group of {len(ranges)} ranges and "
+                  f"{len(listed)} named courses ({units} units); check it.")
 
     def text_rules(sentences_, section_name, prefix=""):
         """Text with no list of its own: course rules onto those courses, rules as the section note, the rest
@@ -1085,17 +1480,63 @@ def map_blocks(prog, blocks):
                               "_h2": name, "_code": code(c["subject"], c["catalog_num"])})
         prog.flag(f"'{name}': {label} is outside the major's lists: its own section, not counted in the major's units.")
 
+    tracks, track, mark = [], None, 0
     for i, b in enumerate(blocks):
+        for r in prog.rows[mark:]:
+            r.setdefault("_track", track)
+        mark = len(prog.rows)
+        if b["level"] in (0, 2):
+            m_ = re.search(r"must select either the (.+?) or (.+?) specialization", " ".join(b["paras"]), re.I)
+            tracks = [x.strip().lower() for x in m_.groups()] if m_ else []
+            # 'For Heritage Language Learners' / 'For Non-Heritage Language Learners': alternatives
+            fors = []
+            for nb in blocks[i + 1:]:
+                if nb["level"] in (0, 2):
+                    break
+                if re.match(r"for\s", nb["heading"], re.I) or any(
+                        re.match(r"(?:\w+|all other [\w ]+) students must complete\b", p_, re.I) for p_ in nb["paras"]):
+                    # 'For Heritage Language Learners'; 'Keyboard students must complete:' (Music, Performance)
+                    fors.append(nb["heading"].strip().lower())
+            tracks += fors if len(fors) >= 2 else []
+            track, track_level = None, 0
+        elif b["level"] >= 3 and b["heading"].strip().lower() in tracks:
+            track, track_level = b["heading"].strip(), b["level"]
+        elif b["level"] >= 3 and b["heading"] and b["level"] <= track_level:
+            track, track_level = None, 0
         courses = [v for k, v in b["items"] if k == "course"]
         if b.get("wrapper"):
             for p in b["paras"]:
                 add_note(prog, b["heading"], p)
             continue
+        if b.get("_consumed"):
+            continue          # read as part of the block above it (focus areas)
+        if b.get("_optional"):
+            # an optional specialization: what it lists, as a note on the rule it is part of
+            listed = ", ".join(app_code(c) for c in courses)
+            prog.section_note(b["_optional"], f"Optional {b['heading']}" + (f": {listed}" if listed else ""))
+            continue
         if b["level"] in (0, 2):
             finish_parent()
             pool_ctx = None
             h2 = b["heading"] or "(no heading)"
+            h2_text[h2] = " ".join(b["paras"])
             h2_upper = bool(re.search(r"\bupper[- ]division\b", " ".join(b["paras"]), re.I))
+            if re.search(r"\bhonors variation\b", h2, re.I):
+                # an optional honors path: shown as a note, not counted in the units
+                listed = ", ".join(app_code(c) for c in courses)
+                text = " ".join(p for p in b["paras"] if not stated_units(p))
+                prog.section_note(h2, "Optional. " + text + (f" Courses: {listed}." if listed else ""))
+                prog.flag(f"'{h2}' is optional: a section with only its note, not counted.")
+                h2_is_note = True
+                continue
+            if re.search(r"\blanguage requirement\b", h2, re.I) and courses:
+                # 'Language Requirement for the B.A. Degree ...: ARAB 101, 102, 201, 202': a usual sequence, the note
+                text = " ".join(p for p in b["paras"] if not p.startswith("Refer to"))
+                prog.section_note(h2, (text + " " if text else "") + "Courses: "
+                                  + ", ".join(app_code(c) for c in courses) + ".")
+                prog.flag(f"'{h2}': its courses are a language sequence; a section note, not counted.")
+                h2_is_note = True
+                continue
             if LANGUAGE_BLOCK.search(h2) and not courses:
                 text = " ".join(p for p in b["paras"] if not p.startswith("Refer to"))
                 if text:
@@ -1120,9 +1561,33 @@ def map_blocks(prog, blocks):
                 for p in info["rule"]:
                     add_note(prog, h2, p)
                     prog.flag(f"Text under '{h2}' was not read as a rule (no courses in that block): \"{p}\"")
+                lists_below = False
+                for nb in blocks[i + 1:]:
+                    if nb["level"] in (0, 2):
+                        break
+                    lists_below = lists_below or any(k == "course" for k, _ in nb["items"])
+                if info["stated"] and not lists_below and info["rule"] and not b["items"]:
+                    # 'Lower Division Major Requirements (18 units): two lower division courses in each of the three
+                    # departments selected ...' (Interdisciplinary Studies): the rule, and ask an advisor
+                    total_ = str(info["stated"][0])
+                    prog.section_note(h2, f"{total_} units, courses not specified in the catalog: ask an advisor "
+                                          f"which courses count")
+                    for p in info["rule"]:
+                        if not re.search(r"https?://|\bvisit\b", p, re.I):
+                            prog.section_note(h2, p)
+                    prog.flag(f"'{h2}': {total_} units with no list; section notes, not counted. Check it.")
+                named_text_rules(i, b, h2_upper)
                 continue
         elif h2_is_note:
             prog.notes.append((f"{h2}: {b['heading']}", " ".join(b["paras"])))
+            continue
+        elif LANGUAGE_BLOCK.search(h2) and courses and b["heading"]:
+            # 'Language Requirement' with a list per language (Humanities): one language's courses, shown as the
+            # section note, not counted in the units
+            if not prog.section_notes.get(h2):
+                prog.section_note(h2, "Complete the courses for one language")
+            prog.section_note(h2, f"{b['heading']}: " + ", ".join(app_code(c) for c in courses))
+            prog.flag(f"'{h2}': the {b['heading']} list is one of the language options; a section note.")
             continue
 
         section = h2
@@ -1142,14 +1607,68 @@ def map_blocks(prog, blocks):
                     if n["level"] in (0, 2) or n["level"] < b["level"]:
                         break
                     if n["level"] == b["level"]:
+                        # its text, if any, holds no rule of its own ('Study abroad is recommended.')
                         has_lists = bool(UNIT_WORDS_ADJ.search(rule) and any(k == "course" for k, _ in n["items"])
-                                         and not n["paras"] and not UNIT_WORDS.search(n["heading"]))
+                                         and not any(UNIT_WORDS_ADJ.search(p) or pick_from(p) or stated_units(p)
+                                                     or APPROVAL_LIST.search(p) for p in n["paras"])
+                                         and not NOTE_HEADING.match(b["heading"]) and not parse_ranges(rule)
+                                         and not UNIT_WORDS.search(n["heading"]))
                         break
                     if any(k == "course" for k, _ in n["items"]):
                         has_lists = True
                         break
                 if not rule and UNIT_WORDS.search(b["heading"]) and has_lists:
                     rule = b["heading"]               # 'Three Units from One of the Following Categories ...'
+                if not rule and not has_lists and parse_open(b["heading"], True):
+                    rule = b["heading"]               # 'Six Units of Upper Division Art Electives' with no text
+                if parent and b["level"] > parent["level"] and not rule and not stated and has_lists:
+                    continue          # 'Regions' with no text inside a rule: its lists are that rule's
+                if stated and not has_lists and re.search(r"\bbelow\b", rule, re.I) and not parent:
+                    below_rules.append((b["heading"], stated[0], rule))   # its lists come with the next rule
+                    continue
+                if re.search(r"\bcomplete one of the following (?:focus )?areas\b"
+                             r"|\bselect two 300 or 400 level courses from the following areas\b"
+                             r"|\bcomplete one (?:of )?the following areas of focus\b", rule, re.I):
+                    finish_parent()
+                    focus_areas(i, b)
+                    continue
+                children = []
+                for nb in blocks[i + 1:]:
+                    if nb["level"] <= b["level"]:
+                        break
+                    if nb["level"] == b["level"] + 1:
+                        children.append(nb)
+                if (stated or not UNIT_WORDS_ADJ.search(rule)) and children \
+                        and not re.search(r"\bone course\b", f"{rule} {b['heading']}", re.I) and all(
+                        read_rule_text(prog, nb["heading"], nb["paras"])["stated"] for nb in children):
+                    # 'Lower Division Core (56 units)', 'II. Language Emphasis' over lists that each say their own
+                    # units: a note, each list counts on its own
+                    finish_parent()
+                    total_ = (f" ({stated[0]}" + (f"-{stated[1]}" if stated[1] and stated[1] != stated[0] else "")
+                              + (" minimum" if stated[2] == "minimum" else "") + " units)") if stated else ""
+                    if stated or rule:
+                        prog.section_note(h2, f"{b['heading']}{total_}" + (f": {rule}" if rule else ""))
+                    continue
+                if stated and not has_lists and re.search(r"\bgeneral education\b", rule, re.I):
+                    # 'English Communication (9 units): Oral Communication (3 units) ... See the General Education
+                    # requirements': General Education courses, a note
+                    finish_parent()
+                    prog.section_note(h2, f"{b['heading']} ({stated[0]} units, General Education): {rule}")
+                    continue
+                optional = re.search(r"\bmay (?:complete|choose) one of the specializations\b", rule, re.I)
+                opened_ = parse_open(rule_paras[0], True) if optional and rule_paras else None
+                if opened_:
+                    # 'an additional 18 upper division units of electives in history. Students may complete one of
+                    # the specializations below in partial fulfillment': the open rule; the specializations are notes
+                    finish_parent()
+                    open_row(b["heading"], rule_paras[0], opened_)
+                    for nb in blocks[i + 1:]:
+                        if nb["level"] <= b["level"]:
+                            break
+                        nb["_optional"] = b["heading"]
+                    for p in rule_paras[1:]:
+                        prog.section_note(b["heading"], p)
+                    continue
                 ranged = next(((p, parse_ranges(p)) for p in rule_paras if parse_ranges(p)), None)
                 if ranged and not has_lists:
                     finish_parent()
@@ -1179,8 +1698,20 @@ def map_blocks(prog, blocks):
                         prog.flag(f"Text under '{b['heading']}' left out (no rule in it; in the report only): "
                                   f"\"{' '.join(blurbs)}\"")
                     continue
-                opened = None if stated or has_lists else parse_open(rule, h2_upper or bool(
-                    parent and re.search(r"upper[- ]division", parent["rule"], re.I)))
+                upper_ = h2_upper or bool(parent and re.search(r"upper[- ]division", parent["rule"], re.I))
+                parts = [x.strip() for x in rule.split(";") if x.strip()] if not stated and not has_lists else []
+                parsed = [parse_open(x, upper_ or bool(re.search(r"upper[- ]division", rule, re.I))) for x in parts]
+                if len(parts) > 1 and all(parsed):
+                    # 'six units of upper division Greek or Latin; nine units of approved electives in art, ...':
+                    # one open rule per part
+                    finish_parent()
+                    for x, o in zip(parts, parsed):
+                        open_row(b["heading"], x, o)
+                    continue
+                opened = None if stated or has_lists else parse_open(rule, upper_)
+                if stated and not has_lists and stated[0] == stated[1] and rule:
+                    # '(9 units) Complete at least three upper-division ART courses.'
+                    opened = parse_open(f"{stated[0]} units: {rule}", upper_)
                 if opened and parent and b["level"] > parent["level"]:
                     # 'C. Upper Division Economics: Three additional units of upper division economics electives.'
                     open_row(b["heading"], rule, opened)
@@ -1191,6 +1722,20 @@ def map_blocks(prog, blocks):
                     open_row(b["heading"], rule, opened)  # an electives rule is its own section (see the docstring)
                     continue
                 if not has_lists and not stated and len(set(COURSE_CODE.findall(rule))) < 2:
+                    more = re.match(r"^(\d+|" + "|".join(NUMBER_WORDS) + r")\s+units?\s+(?:of|from)\s+([a-z ]+?)\s+"
+                                    r"courses\b", rule, re.I)
+                    if more and parent and parent["heading"].lower() == more.group(2).lower():
+                        finish_parent()
+                    pool_of = [r for r in prog.rows if more and r["rule"] == "pool" and r["_h2"] == h2
+                               and r["section"].lower() == more.group(2).lower()]
+                    if pool_of:
+                        # 'Twelve units of core courses (if not already taken)': more units of the Core pool
+                        add = number(more.group(1))
+                        for r in pool_of:
+                            r["pick_units"] = str(units_range(r["pick_units"])[0] + add)
+                        prog.section_note(pool_of[0]["section"], f"{b['heading']}: {rule}")
+                        prog.flag(f"'{b['heading']}': {add} more units of '{pool_of[0]['section']}'; check it.")
+                        continue
                     target = parent["heading"] if parent else h2
                     text = rule if rule == b["heading"] else f"{b['heading']}: {rule}"
                     amount = UNIT_WORDS.search(rule)
@@ -1201,19 +1746,52 @@ def map_blocks(prog, blocks):
                               f"note, not counted in the totals. Check it.")
                     continue
                 finish_parent()
+                if not rule and not stated and re.match(r"^[IVX]+\.\s", b["heading"]):
+                    continue          # 'III. Regional/Cultural Studies Emphasis' with no text: its lists stand alone
                 parent = {"heading": b["heading"], "h2": h2, "rule": rule, "units": None, "level": b["level"],
                           "opens": 0}
                 amounts = UNIT_AMOUNT.findall(rule) or [(str(number(a)), b_) for a, b_ in UNIT_WORDS.findall(rule)][:1]
+                pooled = [pool_units_from(s) for s in sentences(rule) if pool_units_from(s)]
+                if pooled and re.search(r"\b(?i:all students must complete) [A-Z]", rule):
+                    # '... I B 495 and I B 498 (four units). In addition, ... six units selected from the following'
+                    amounts = [tuple((pooled[-1].split("-") + [""])[:2])]
+                    for s in sentences(rule):
+                        req = re.match(r"^(?i:all students must complete) ((?:[A-Z][A-Z ]*?\s\d{3}[A-Z]?(?:,?\s*and\s+|,\s*)?)+)",
+                                       s.strip())
+                        for subj, num in (COURSE_CODE.findall(req.group(1)) if req else []):
+                            used_codes.add(code(subj, num))
+                            prog.rows.append({"major_id": "", "section": h2, "group_label": "Required",
+                                              "rule": "required", "pick_n": "", "pick_units": "",
+                                              "subject": subject_key(subj), "catalog_num": num, "num_min": "",
+                                              "num_max": "", "exclude": "", "title": "", "units": "",
+                                              "note": join_note([s]), "_h2": h2, "_code": code(subj, num)})
+                head_amount = UNIT_WORDS.match(b["heading"])
+                if head_amount and rule != b["heading"]:
+                    # '18 Units Selected from the Focal Areas' over '12-15 units from one ... and three from each ...'
+                    amounts = [(str(number(head_amount.group(1))), head_amount.group(2) or "")]
                 if stated:
                     parent["units"] = f"{stated[0]}-{stated[1]}" if stated[1] and stated[1] != stated[0] else str(stated[0])
                 elif len(amounts) == 1:
                     low, high = amounts[0]
                     parent["units"] = f"{low}-{high}" if high else low
+                if below_rules and parent["units"]:
+                    # 'Primary Region Focus (12 units) ... below' then 'Secondary Region Focus (9 units) ... below'
+                    # over one set of lists: one pool of both, each rule in the note
+                    total_ = units_range(parent["units"])[0] + sum(u for _, u, _ in below_rules)
+                    parent["units"] = str(total_)
+                    parent["heading"] = " and ".join([h for h, _, _ in below_rules] + [b["heading"]])
+                    for h_, u_, r_ in below_rules + [(b["heading"], units_range(f"{stated[0]}")[0] if stated else 0,
+                                                       rule)]:
+                        prog.section_note(parent["heading"], f"{h_} ({u_} units): {r_}")
+                    parent["rule"] = ""
+                    below_rules.clear()
                 if rule and not LAB_RULE.search(rule):
                     prog.flag(f"'{b['heading']}' (under {h2}) is a rule in words, encoded as one pool; check it. "
                               f"Catalog: \"{rule}\"")
                 continue
             label = b["heading"]
+            if parent and b["level"] <= parent["level"] and (stated or any(pool_units_from(p) for p in rule_paras)):
+                finish_parent()      # 'Electives (6 units)' after 'Clusters': a list of its own, not one more cluster
             if parent:
                 section = parent["heading"]
             else:
@@ -1222,8 +1800,75 @@ def map_blocks(prog, blocks):
             finish_parent()
             pool_ctx = None
 
+        chain_ = option_chain(b["items"])
+        if chain_:
+            # 'ENV S 100 also listed as SUSTN 100 and GEOL 101 or GEOL 100 and GEOL 101 or ... or OCEAN 100':
+            # one choice among the options (a cross-listed pair counts once)
+            kind_, options, rest = chain_
+            if kind_ == "tail":
+                # the first courses required, then one of the rest
+                required_, options = options[0], options[1:]
+                for c in required_:
+                    used_codes.add(code(c["subject"], c["catalog_num"]))
+                    prog.rows.append({"major_id": "", "section": h2 if b["level"] < 3 else section,
+                                      "group_label": "Required" if b["level"] < 3 else label, "rule": "required",
+                                      "pick_n": "", "pick_units": "", "subject": subject_key(c["subject"]),
+                                      "catalog_num": c["catalog_num"], "num_min": "", "num_max": "", "exclude": "",
+                                      "title": c["title"], "units": c["units"], "note": "", "_h2": h2,
+                                      "_code": code(c["subject"], c["catalog_num"])})
+            distinct = lambda o: [c for c in o if not c.get("_alias_of")]
+            def option_label(o):
+                names = {}
+                for c in o:
+                    names.setdefault(c.get("_alias_of") or app_code(c), []).append(app_code(c))
+                return " and ".join("/".join(v) for v in names.values())
+            group_label = ", or ".join(option_label(o) for o in options)
+            opt_units = str(max(sum(units_range(c["units"])[0] for c in distinct(o)) for o in options))
+            opt_n = str(max(len(distinct(o)) for o in options))
+            if kind_ == "tail":
+                opt_units, opt_n = "", "1"       # one course: its own units count
+            seen_ = set()
+            for o in options:
+                for c in o:
+                    if app_code(c) in seen_:
+                        continue
+                    seen_.add(app_code(c))
+                    used_codes.add(code(c["subject"], c["catalog_num"]))
+                    prog.rows.append({"major_id": "", "section": h2 if b["level"] < 3 else section,
+                                      "group_label": group_label, "rule": "choose", "pick_n": opt_n,
+                                      "pick_units": opt_units, "subject": subject_key(c["subject"]),
+                                      "catalog_num": c["catalog_num"], "num_min": "", "num_max": "", "exclude": "",
+                                      "title": c["title"], "units": c["units"], "note": "Complete one of the options",
+                                      "_h2": h2, "_code": code(c["subject"], c["catalog_num"])})
+            prog.flag(f"'{group_label}': one of {len(options)} options ({opt_units} units); check it.")
+            b["items"] = rest
+            courses = [v for k, v in rest if k == "course"]
+            if not courses:
+                continue
+        seq = sequence_choice(b["items"], any(re.search(r"\bone sequence\b", p, re.I) for p in b["paras"]))
+        if seq:
+            # 'CLASS 101G, CLASS 202G (10 unit sequence) or CLASS 101L, CLASS 202L': all courses of one sequence
+            left, right, rest = seq
+            group_label = " and ".join(app_code(c) for c in left) + ", or " + " and ".join(app_code(c) for c in right)
+            seq_units = str(sum(units_range(c["units"])[0] for c in left))
+            for c in left + right:
+                used_codes.add(code(c["subject"], c["catalog_num"]))
+                prog.rows.append({"major_id": "", "section": h2 if b["level"] < 3 else section,
+                                  "group_label": group_label, "rule": "choose", "pick_n": str(len(left)),
+                                  "pick_units": seq_units, "subject": subject_key(c["subject"]),
+                                  "catalog_num": c["catalog_num"], "num_min": "", "num_max": "", "exclude": "",
+                                  "title": c["title"], "units": c["units"],
+                                  "note": join_note(["All courses of one sequence"]
+                                                    + course_note(dict(c, extra=""), gwar_codes, footnotes,
+                                                                  info["crnc"], info["grade"])),
+                                  "_h2": h2, "_code": code(c["subject"], c["catalog_num"])})
+            prog.flag(f"'{group_label}': one of two sequences; check it.")
+            b["items"] = rest
+            courses = [v for k, v in rest if k == "course"]
+            if not courses:
+                continue
         b["items"], and_or = take_and_or_pairs(b["items"])
-        heading = b["heading"] if b["level"] >= 3 else ""
+        heading = b["heading"] if b["level"] >= 3 or HEADING_POOL.match(b["heading"]) else ""
         fixed = re.match(r"^(\d+|" + "|".join(NUMBER_WORDS) + r")\s+units?(?:\s+of)?:?$",
                          " ".join(rule_paras).strip() or heading.strip(), re.I)
         if fixed and len(courses) == 1:
@@ -1231,6 +1876,11 @@ def map_blocks(prog, blocks):
             rule_paras = []
             heading = "" if re.match(r"^\w+\s+units?$", heading, re.I) else heading
             label = "Required" if not heading else label
+        elif stated and len(courses) == 1 and stated[0] == stated[1] and re.fullmatch(r"\d+-\d+", courses[0]["units"]):
+            low_, high_ = units_range(courses[0]["units"])
+            if low_ <= stated[0]:
+                # '(3 units) Complete ... ART 452' (Units: 1-3); 'Internship (6 units): MUSIC 530' (1-3, repeated)
+                courses[0]["units"] = str(stated[0])
         heading_pick = pick_from(heading) if heading else None
         if courses and EXAMPLE_LIST.search(" ".join(rule_paras)):
             names = ", ".join(app_code(c) for c in courses)
@@ -1245,6 +1895,9 @@ def map_blocks(prog, blocks):
             prog.flag(f"'{heading}': courses that count only with approval, not a requirement: a section note ({names}).")
             continue
         heading_pool = pool_units_from(heading) if heading and not heading_pick else None
+        if heading_pool and any(pool_units_from(p) for p in rule_paras) \
+                and not re.search(r"\bfrom(?:\s+the\s+following)?:?$", heading, re.I):
+            heading_pool = None    # 'Three Units of Professional Electives' over its own 'selected from' sentence
         if heading and TOTAL_SENTENCE.match(heading):
             label = "Required"                    # 'A Minimum of 36 Upper Division Units to Include'
         if heading and RECOMMENDED.match(heading):
@@ -1252,6 +1905,47 @@ def map_blocks(prog, blocks):
             names = ", ".join(app_code(c) for c in courses)
             prog.section_note(target, f"{heading} (not required): {names}")
             prog.flag(f"'{heading}' list under '{target}' is not required: no rows, a section note ({names}).")
+            continue
+        ranged = next(((p, parse_ranges(p)) for p in rule_paras if parse_ranges(p)), None) if courses else None
+        if ranged and b["level"] >= 3:
+            # Microbiology: the Biology ranges sentence plus a list ('15 units of electives selected from the
+            # courses listed below. At least four courses must be selected from'): one open group of both
+            p_, found = ranged
+            for c in courses:
+                if (c["subject"], c["catalog_num"]) not in found["listed"]:
+                    found["listed"].append((c["subject"], c["catalog_num"]))
+            finish_parent()
+            ranges_group(b["heading"], p_, found)
+            group = prog.rows[-len(found["listed"]) - len(found["ranges"])]
+            rest = [p for p in rule_paras if p != p_]
+            group["note"] = join_note([group["note"]] + rest)
+            continue
+        if b.get("_named_pool") and courses:
+            # a list a rule line above names ('3 units from Clay, Metal, and Wood'): a group of that pool
+            name, units_ = b["_named_pool"]
+            for course in courses:
+                used_codes.add(code(course["subject"], course["catalog_num"]))
+                prog.rows.append({"major_id": "", "section": name, "group_label": b["heading"].strip(), "rule": "pool",
+                                  "pick_n": "", "pick_units": units_, "subject": subject_key(course["subject"]),
+                                  "catalog_num": course["catalog_num"], "num_min": "", "num_max": "", "exclude": "",
+                                  "title": course["title"], "units": course["units"],
+                                  "note": join_note(course_note(course, gwar_codes, footnotes, info["crnc"],
+                                                                info["grade"])),
+                                  "_h2": h2, "_code": code(course["subject"], course["catalog_num"])})
+            continue
+        if b["level"] >= 3 and (parent or pool_ctx) and courses and re.match(r"required\b", b["heading"], re.I):
+            # 'Required International Business Courses: I B 495, I B 498' inside a pool rule: required, once
+            codes_ = {code(c["subject"], c["catalog_num"]) for c in courses}
+            prog.rows = [r for r in prog.rows if not (r["rule"] == "required" and r["_code"] in codes_
+                                                      and r["_h2"] == h2)]
+            for c in courses:
+                used_codes.add(code(c["subject"], c["catalog_num"]))
+                prog.rows.append({"major_id": "", "section": h2, "group_label": "Required", "rule": "required",
+                                  "pick_n": "", "pick_units": "", "subject": subject_key(c["subject"]),
+                                  "catalog_num": c["catalog_num"], "num_min": "", "num_max": "", "exclude": "",
+                                  "title": c["title"], "units": c["units"],
+                                  "note": join_note(course_note(c, gwar_codes, footnotes, info["crnc"], info["grade"])),
+                                  "_h2": h2, "_code": code(c["subject"], c["catalog_num"])})
             continue
         if pool_ctx and b["level"] > pool_ctx["level"] and not parent:
             # a list right under a pool's list ('3 units may also be selected from:', 'no more than 9 units
@@ -1276,6 +1970,23 @@ def map_blocks(prog, blocks):
                          "_h2": h2, "_code": code(course["subject"], course["catalog_num"])}
                     prog.rows.append(r)
                     sub_rows.append(r)
+            sub_pick = next((pick_from(p)[0] for p in rule_paras + [heading] if p and pick_from(p)), None)
+            if pool_ctx.get("pick") and sub_pick:
+                # '(6 units) Complete one course selected from: ... Art History Elective: Complete one course from
+                # the following: ...': pick n from each list, not a pool over both
+                sub_ids = {id(x) for x in sub_rows}
+                for r in prog.rows:
+                    if r["section"] == section and r["rule"] == "pool":
+                        own = id(r) in sub_ids
+                        n_ = sub_pick if own else pool_ctx["pick"]
+                        r.update(rule="choose", pick_n=str(n_), pick_units="",
+                                 group_label=f"{r['group_label']} (pick {n_})",
+                                 note=join_note([x for x in r["note"].split(". ") if x not in {e.rstrip(".:") for e in extra_note}]))
+                prog.section_notes.pop(section, None)
+                prog.section_note(section, f"{pool_ctx['units']} units: one course from each list")
+                prog.flag(f"'{section}': one course from each of its lists ('{pool_ctx['label']}' pick "
+                          f"{pool_ctx['pick']}, '{label}' pick {sub_pick}); check it.")
+                continue
             dedupe_pool(prog, section, [r for r in prog.rows if r["section"] == section and r["rule"] == "pool"])
             prog.flag(f"'{label}' (a list under the '{section}' pool) joined that pool ({pool_ctx['units']} units)"
                       + (f" with the note \"{join_note(extra_note)}\"" if extra_note else "") + "; check it.")
@@ -1316,11 +2027,29 @@ def map_blocks(prog, blocks):
 
         # a units pool over this list ("12 units selected from:", or "(9 units)" over a longer list)
         pool_units = heading_pool if not in_pool else None
+        list_pool = info.get("list_pool") if courses and not heading_pool and not in_pool else None
+        if list_pool:
+            pool_units, label = list_pool[0], list_pool[1] or (label if b["level"] >= 3 else f"{h2} Courses")
         if heading_pool and not in_pool:
-            label = f"{h2} Electives" if heading_pool and label == heading else label   # the heading is the rule
+            named_ = re.match(r"^\S+\s+units?\s+of\s+(.+?)\s+selected\s+from:?$", heading, re.I)
+            if label == heading and named_:
+                label = named_.group(1).strip()     # 'Nine Units of Urban Theory Selected from' -> 'Urban Theory'
+            elif label == heading and re.search(r"\bfrom:?$", heading, re.I):
+                label = f"{h2} Electives"         # the heading is only the rule ('Six Units Selected from')
             if label == f"{h2} Electives" and re.match(r"and\s", heading, re.I):
                 # 'And Two Units from' after an electives rule: not the same as that 'Electives' section
                 label = f"Additional Electives ({heading_pool} units)"
+            elif label == f"{h2} Electives":
+                # several 'Three Units Selected from' lists under one heading: each its own pool, numbered
+                count = heading_pools[label] = heading_pools.get(label, 0) + 1
+                if count == 2:
+                    for r in prog.rows:
+                        if r["section"] == label:
+                            r["section"] = r["group_label"] = f"{label} 1"
+                    if label in prog.section_notes:
+                        prog.section_notes[f"{label} 1"] = prog.section_notes.pop(label)
+                if count > 1:
+                    label = f"{label} {count}"
         if not pool_units and not in_pool:
             for s in rule_paras:
                 pool_units = pool_units_from(s)
@@ -1328,7 +2057,8 @@ def map_blocks(prog, blocks):
                     if POOL_ONLY.match(s):
                         rule_paras = [p for p in rule_paras if p is not s]   # the counter says the same
                     break
-            if not pool_units and stated and stated[2] == "exact" and b["level"] >= 3:
+            if not pool_units and stated and stated[2] == "exact" and (b["level"] >= 3
+                                                                       or 1 <= stated[0] == stated[1] <= 3):
                 single = [c[0] for c, _, _, _ in chains(b["items"]) if len(c) == 1]
                 multi = [c for c, _, _, _ in chains(b["items"]) if len(c) > 1]
                 listed_low = sum(units_range(c["units"])[0] for c in single) + \
@@ -1369,11 +2099,23 @@ def map_blocks(prog, blocks):
                 prog.flag(f"Text under '{h2}' left out (no rule in it; in the report only): \"{' '.join(blurbs)}\"")
             rule_paras = []
 
+        for p in [p for p in rule_paras if re.fullmatch(r"\(.{60,}\):", p.strip(), re.S)]:
+            # '(All preparation for the major ... must be completed ... before enrolling in any upper division
+            # courses in Business Administration):' over a list: once, for the section
+            prog.section_note(section, p.strip().strip("():"))
+            rule_paras = [x for x in rule_paras if x is not p]
         block_note = rule_paras[:]
         opens, any_ranges, or_note = list(text_opens), [], []
         for n_, (kind, value) in enumerate(b["items"]):
             if kind != "text" or not value.strip() or FILLER.match(value.strip()):
                 continue
+            later = []
+            for nb in blocks[i + 1:]:
+                if nb["level"] <= b["level"]:
+                    break
+                later.append(nb["heading"].strip().lower())
+            if value.strip().lower().rstrip(":") in later:
+                continue      # 'Three units of art electives' over a list below headed the same: that list says it
             a_ = ANY_RANGE.match(value.strip())
             subj = [sv for w, sv in SUBJECT_WORDS.items() if a_ and w == a_.group(2).lower().strip()]
             if a_ and subj:
@@ -1386,11 +2128,25 @@ def map_blocks(prog, blocks):
                 continue
             for sent in sentences(re.sub(r"\s*Units:\s*[\d\s–-]+$", "", value)):   # "... courses. Units: 9"
                 opened = parse_open(sent, h2_upper)
-                if opened:
+                if opened and pool_units and not in_pool:
+                    block_note.append(sent)    # 'and Three units of upper division music electives' inside a pool
+                elif opened:
                     opens.append((sent, opened))
                 elif MAJOR_NOTE_SENTENCE.search(sent):
                     add_note(prog, h2, sent)
                     prog.section_note(h2, sent)
+                elif pick_from(sent) and not pick_n and not pool_units:
+                    pick_n = pick_from(sent)[0]      # 'One course selected from:' as a line in the list
+                elif re.search(r";\s*(?:or)?\.?$", sent, re.I):
+                    # 'A CSU Study Abroad Program;' ... 'OR': other ways to meet it, the section note
+                    prog.section_note(section, "Or: " + sent.rstrip(" .") if not prog.section_notes.get(section)
+                                      else sent.rstrip(" ."))
+                elif UNIT_WORDS_ADJ.search(sent) and not COURSE_CODE.search(sent):
+                    # 'Six additional units selected with the approval of an advisor': units with no subject
+                    prog.section_note(section, unplaced_note(UNIT_WORDS_ADJ.search(sent)))
+                    prog.section_note(section, sent)
+                    prog.flag(f"'{section}': units with no subject or list (\"{sent}\"); a section note, not "
+                              f"counted in the totals. Check it.")
                 elif not FILLER.match(sent):
                     block_note.append(sent)
                     prog.flag(f"'{label}' in {section}: text between courses that was not read as a rule: \"{sent}\"")
@@ -1496,15 +2252,19 @@ def map_blocks(prog, blocks):
             for p in rule_paras:
                 prog.section_note(section, p)
             for course in chain:
-                row(course, "choose", label, note_for(course, [p for p in block_note if p not in rule_paras]), pick_n="1")
+                r_ = row(course, "choose", label, note_for(course, [p for p in block_note if p not in rule_paras]),
+                         pick_n="1")
+                if all("-" in c["units"] for c in chain):
+                    r_["pick_units"] = pool_units      # 'A minimum of 3 units selected from: SCI 350 (1-3) or ...'
             prog.flag(f"'{label}' asks for {pool_units} units of one 'or' list ({chain_label(chain, ['or'] * (len(chain) - 1))}): "
                       f"read as pick 1; check it.")
         elif pool_units:
-            if b["level"] >= 3:
+            if b["level"] >= 3 or list_pool:
                 section = label    # an electives pool is always its own section (see the docstring)
             else:
                 label = "Choose from these courses"    # the whole h2 list is the pool ('6 units selected from:')
-            pool_ctx = {"section": section, "level": b["level"], "units": pool_units}
+            pool_ctx = None if list_pool else {"section": section, "level": b["level"], "units": pool_units,
+                                               "label": label, "pick": pick_n}
             for p in block_note:          # the rule text and any loose line in the list: once, for the section
                 prog.section_note(section, p)
             for r in pool_rows([]):
@@ -1601,13 +2361,76 @@ def map_blocks(prog, blocks):
             add_note(prog, "Footnotes", f"{marker} {text}")
             prog.flag(f"Footnote '{marker} {text}' has no course marked '{marker}'; kept as a major note.")
 
-    for name, rows in ranged_groups:
+    for r in prog.rows[mark:]:
+        r.setdefault("_track", track)
+    # 'Students must select either the Arabic studies or Islamic studies specialization': each track's lists are
+    # labelled with the track, the section notes say only one counts
+    track_names = {}
+    for r in prog.rows:
+        t = r.get("_track")
+        if not t:
+            continue
+        if t not in track_names.setdefault(r["_h2"], []):
+            track_names[r["_h2"]].append(t)
+        if r["group_label"] == t:
+            r["group_label"] = f"{t} track"
+        elif r["section"] != r["_h2"]:
+            own = re.sub(r"^.*\bElectives \d+$", "Electives", r["section"])
+            name = f"{t} track: {own}" if not r["section"].startswith(t) else r["section"]
+            if r["group_label"] == r["section"]:
+                r["group_label"] = name
+            if r["section"] in prog.section_notes:
+                prog.section_notes[name] = prog.section_notes.pop(r["section"])
+            r["section"] = name
+    for h2_name, names in track_names.items():
+        note = f"Complete one track only: {' or '.join(names)}. Both are shown; only the one you choose counts"
+        for sec in dict.fromkeys(r["section"] for r in prog.rows if r["_h2"] == h2_name and r.get("_track")):
+            prog.section_note(sec, note, first=True)
+    # 'A minimum of 27 upper division units in philosophy to include PHIL 401A, PHIL 401B' and nothing else:
+    # the rest of the units are any upper division course of that subject
+    for name, text in h2_text.items():
+        rows = h2_rows_for(name)
+        total = totals.get(name)
+        m = re.search(r"\bupper[- ]division\s+units?\s+in\s+([a-z ]+?)\s+to include\b", text, re.I)
+        subj = SUBJECT_WORDS.get(m.group(1).lower().strip()) if m else None
+        if not (subj and total and rows) or any(r["rule"] != "required" for r in rows if r["rule"] != "note"):
+            continue
+        low = listed_units(rows)[0]
+        if low < total[0]:
+            rest = {"units": str(total[0] - low), "subjects": [subj], "min": 300, "max": 599, "guessed": True,
+                    "excluded": "", "exclude": [], "exclude_list": False}
+            h2_saved, h2 = h2, name
+            open_row(name, f"The rest of the {total[0]} upper division units in {m.group(1)}", rest,
+                     notes=[p for p in sentences(text) if re.search(r"\bno more than\b", p, re.I)])
+            h2 = h2_saved
+    # the same section name under two h2s ('II. Language Emphasis' in Preparation and in Major): the later one
+    # gets its h2 in the name, so their pools stay apart
+    first_h2 = {}
+    for r in prog.rows:
+        first_h2.setdefault(r["section"], r["_h2"])
+    renamed = {}
+    for r in prog.rows:
+        if r["section"] != r["_h2"] and first_h2[r["section"]] != r["_h2"]:
+            new = f"{r['_h2']}: {r['section']}"
+            renamed[r["section"], r["_h2"]] = new
+            if r["group_label"] == r["section"]:
+                r["group_label"] = new
+            r["section"] = new
+    for name, rows, sentence in ranged_groups:
         # 'the remaining units': the h2 total less the fewest units its other rows can add up to
         ids_ = {id(r) for r in rows}
         total = totals.get(name)
         low = listed_units([r for r in h2_rows_for(name) if id(r) not in ids_])[0]
         units = str(total[0] - low) if total and total[0] > low else ""
         rows[0]["pick_units"] = units
+        if total and not units:
+            # the other rows already make the total (Microbiology, Clinical Laboratory Science): the sentence is
+            # a note on which courses count
+            prog.rows = [r for r in prog.rows if id(r) not in ids_]
+            prog.section_note(rows[0]["section"], sentence)
+            prog.flag(f"'{rows[0]['group_label']}': the other courses already make the {name} total; "
+                      f"kept as a note.")
+            continue
         if units:
             prog.derived.add(name)
             prog.flag(f"'{rows[0]['group_label']}': {units} units, worked out from the {name} total minus its "
@@ -1624,6 +2447,8 @@ def dedupe_pool(prog, section, pool_rows):
     keep the first row, note the other groups on it, drop the rest (the pool counter adds units per row)."""
     first, dropped = {}, set()
     for r in pool_rows:
+        if r["rule"] != "pool":
+            continue                            # pick 1 in each group: a course may be in two groups
         keep = first.get(r["_code"])
         if keep is None:
             first[r["_code"]] = r
@@ -1659,9 +2484,16 @@ def listed_units(rows):
     low = high = 0
     groups = collections.OrderedDict()
     pools = {}
+    tracks = collections.OrderedDict()
     for r in rows:
         if r["rule"] == "required" and r.get("pick_units") == "0":
             continue                            # shown, not counted (a writing course outside the major's lists)
+        if r["rule"] == "required" and r["group_label"].endswith(" track"):
+            # 'Arabic Studies track' / 'Islamic Studies track': only one track counts
+            a, b = units_range(r["units"])
+            t = tracks.setdefault((r["section"], r["group_label"]), [0, 0])
+            t[0], t[1] = t[0] + a, t[1] + b
+            continue
         if r["rule"] == "required":
             a, b = units_range(r["units"])
             low, high = low + a, high + b
@@ -1685,6 +2517,11 @@ def listed_units(rows):
     for units in pools.values():
         a, b = units_range(units)
         low, high = low + a, high + b
+    by_section = collections.defaultdict(list)
+    for (section, _), t in tracks.items():
+        by_section[section].append(t)
+    for ts in by_section.values():
+        low, high = low + min(t[0] for t in ts), high + max(t[1] for t in ts)
     return low, high
 
 
