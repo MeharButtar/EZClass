@@ -882,11 +882,11 @@ class RuleTextTests(unittest.TestCase):
         self.assertEqual(next(r for r in prog.rows if r["rule"] == "open")["note"], "")
 
     def test_units_the_major_takes_a_variable_course_for(self):
-        """'TE 362 Units: 1-4 (3 units)': the major counts 3; a number outside the range is left alone."""
+        """'TE 362 Units: 1-4 (3 units)': the major counts 3; more than the range means it is repeated (DANCE 346 1-3, six units)."""
         prog = self.page(("h2", "Major", "", self.course("TE 362", "1-4", " (3 units)")
                           + self.course("CFD 378A", "1-3", " (one unit)") + self.course("EX 300", "1-4", " (6 units)")))
         self.assertEqual({r["_code"]: r["units"] for r in prog.rows if r["rule"] == "required"},
-                         {"TE 362": "3", "CFD 378A": "1", "EX 300": "1-4"})
+                         {"TE 362": "3", "CFD 378A": "1", "EX 300": "6"})
 
     def test_and_two_units_from_is_its_own_named_pool(self):
         """Child Development: 'And Two Units from' after the Electives section is 'Additional Electives (2 units)'."""
@@ -911,6 +911,113 @@ class RuleTextTests(unittest.TestCase):
                                               "(must be approved by the B.S. adviser).</p>", ""))
         self.assertEqual(prog.section_notes["Major"][0], advise)
         self.assertIn("12 units from a science", prog.section_notes["Major"][1])
+
+    ALSO = '<li class="acalog-adhoc"><p>also listed as</p></li>'
+
+    def test_one_of_two_sequences(self):
+        """Classics: 'CLASS 101G, CLASS 202G (10 unit sequence) or CLASS 101L, CLASS 202L': all of one sequence."""
+        seq = " (10 unit sequence)"
+        prog = self.page(("h2", "Preparation for the Major", "<p>(10 units)</p>",
+                          self.course("CLASS 101G", 5, seq) + self.course("CLASS 202G", 5, seq) + self.OR
+                          + self.course("CLASS 101L", 5, seq) + self.course("CLASS 202L", 5, seq)))
+        rows = [r for r in prog.rows if r["rule"] == "choose"]
+        self.assertEqual({(r["group_label"], r["pick_n"], r["pick_units"]) for r in rows},
+                         {("CLASS 101G and CLASS 202G, or CLASS 101L and CLASS 202L", "2", "10")})
+        self.assertEqual(prog.units_checks[0][1:3], ("10", "10"))
+
+    def test_select_one_sequence_and_an_option_chain(self):
+        """Environmental Sciences: 'Select one sequence:' and 'ENV S 100 also listed as SUSTN 100 and GEOL 101 or
+        GEOL 100 and GEOL 101 or GEOG 101 and GEOG 101L or OCEAN 100': one choice each."""
+        prog = self.page(
+            ("h2", "Preparation for the Major", "<p>(12 units)</p>",
+             self.course("ENV S 100") + self.ALSO + self.course("SUSTN 100") + self.TEXT.format("and")
+             + self.course("GEOL 101", 1) + self.OR + self.course("GEOL 100") + self.TEXT.format("and")
+             + self.course("GEOL 101", 1) + self.OR + self.course("GEOG 101") + self.TEXT.format("and")
+             + self.course("GEOG 101L", 1) + self.OR + self.course("OCEAN 100", 4)),
+            ("h3", "Calculus and Physics", "<p>Select one sequence:</p>",
+             self.course("MATH 124", 4) + self.course("PHYS 180A") + self.course("PHYS 182A", 1) + self.OR
+             + self.course("MATH 150", 4) + self.course("PHYS 195") + self.course("PHYS 195L", 1)))
+        groups = {(r["group_label"], r["pick_n"], r["pick_units"]) for r in prog.rows if r["rule"] == "choose"}
+        self.assertIn(("ENVS 100/SUSTN 100 and GEOL 101, or GEOL 100 and GEOL 101, or GEOG 101 and GEOG 101L, "
+                       "or OCEAN 100", "2", "4"), groups)
+        self.assertIn(("MATH 124 and PHYS 180A and PHYS 182A, or MATH 150 and PHYS 195 and PHYS 195L", "3", "8"),
+                      groups)
+        self.assertEqual(prog.units_checks[0][1:3], ("12", "12"))
+
+    def test_two_tracks_shown_with_a_note_and_counted_once(self):
+        prog = self.page(
+            ("h2", "Major", "<p>(9 units)</p><p>Students must select either the Arabic studies or Islamic studies "
+                            "specialization to complete the major.</p>", ""),
+            ("h3", "Arabic Studies", "", self.course("ARAB 301") + self.course("ARAB 302") + self.course("HIST 473")),
+            ("h3", "Islamic Studies", "", self.course("HIST 473") + self.course("REL S 310")
+             + self.course("REL S 328")))
+        labels = {r["group_label"] for r in prog.rows if r["rule"] == "required"}
+        self.assertEqual(labels, {"Arabic Studies track", "Islamic Studies track"})
+        self.assertIn("Complete one track only: Arabic Studies or Islamic Studies", prog.section_notes["Major"][0])
+        self.assertEqual(prog.units_checks[0][1:3], ("9", "9"))
+
+    def test_focus_areas_are_one_open_rule_of_ranges(self):
+        """International Business: one focus area, two courses in it, each area its own excludes."""
+        prog = self.page(
+            ("h2", "Major", "", self.course("B A 300")),
+            ("h4", "Focus", "<p>(Complete one of the following focus areas):</p>", ""),
+            ("h5", "Economics", "<p>Two 300- or 400-level courses in economics, excluding</p>",
+             self.course("ECON 495") + self.course("ECON 499")),
+            ("h5", "Finance", "<p>Two 300- or 400-level courses in finance, excluding</p>", self.course("FIN 496")))
+        self.assertEqual(list(self.open_groups(prog).values()), [[
+            ("ECON", "", "300", "499", "ECON 495|ECON 499", "", "6"), ("FIN", "", "300", "499", "FIN 496", "", "")]])
+
+    def test_rule_lines_naming_the_lists_below(self):
+        """Art, Applied Design: '3 units from Clay, Metal, and Wood' and '9 additional units in ONE of the areas'."""
+        prog = self.page(
+            ("h2", "Major", "<p>A minimum of 12 upper division units in art to include:</p>",
+             self.TEXT.format("3 units from Clay, Metal, and Wood")
+             + self.TEXT.format("9 additional units in ONE of the areas: Clay, Metal, and Wood")),
+            ("h3", "Clay", "", self.course("ART 325") + self.course("ART 326")),
+            ("h3", "Metal", "", self.course("ART 331")),
+            ("h3", "Wood", "", self.course("ART 323")))
+        self.assertEqual({(r["section"], r["group_label"], r["pick_units"]) for r in prog.rows if r["rule"] == "pool"},
+                         {("Clay, Metal, and Wood", "Clay", "12"), ("Clay, Metal, and Wood", "Metal", "12"),
+                          ("Clay, Metal, and Wood", "Wood", "12")})
+
+    def test_list_with_no_heading_belongs_to_the_category_above(self):
+        prog = self.page(
+            ("h2", "Preparation for the Major", "", self.course("EX 100")),
+            ("h5", "Social and Behavioral Sciences", "<p>(6 units)</p>", self.course("GEOG 106")),
+            ("span", "", "", self.course("HIST 109") + self.course("HIST 110")))
+        self.assertIn(("Preparation for the Major", "Social and Behavioral Sciences (pick 1)", "choose", "1", ""),
+                      self.groups_of(prog))
+
+    def test_text_labels_split_a_list(self):
+        """Studio Arts: 'Complete three courses from one of the following depth tracks:' then 'Ceramics', ..."""
+        prog = self.page(
+            ("h2", "Major", "", self.course("ART 391W")),
+            ("h3", "Material Depth", "<p>(9 units) Complete three courses from one of the following depth tracks:</p>",
+             self.TEXT.format("Ceramics") + self.course("ART 325") + self.course("ART 326")
+             + self.TEXT.format("Photography") + self.course("ART 340") + self.course("ART 407")))
+        self.assertEqual({(r["section"], r["group_label"], r["pick_units"]) for r in prog.rows if r["rule"] == "pool"},
+                         {("Material Depth", "Ceramics", "9"), ("Material Depth", "Photography", "9")})
+
+    def test_select_two_line_splits_the_major_list(self):
+        prog = self.page(("h2", "Major", "", self.course("THEA 310") + self.course("THEA 315") + self.SEP
+                          + self.TEXT.format("Select two from the following:") + self.course("THEA 446A", 2)
+                          + self.course("THEA 446B", 2) + self.course("THEA 446D", 2)))
+        groups = self.groups_of(prog)
+        self.assertEqual(groups[("Major", "Required", "required", "", "")], ["THEA 310", "THEA 315"])
+        self.assertEqual(groups[("Major", "Select two from the following (pick 2)", "choose", "2", "")],
+                         ["THEA 446A", "THEA 446B", "THEA 446D"])
+
+    def test_repeated_course_units_and_typed_in_courses(self):
+        prog = self.page(("h2", "Major", "", self.course("DANCE 242", 3, " (nine units)")
+                          + '<li class="acalog-adhoc"><p>GEOL 101 - Dynamics of the Earth Laboratory Units: 1</p></li>'))
+        self.assertEqual({r["_code"]: r["units"] for r in prog.rows if r["rule"] == "required"},
+                         {"DANCE 242": "9", "GEOL 101": "1"})
+
+    def test_print_link_names_the_program(self):
+        """International Business pages link many times to an older catalog's program (poid 8288)."""
+        old = '<a href="https://catalog.sdsu.edu/preview_program.php?catoid=9&amp;poid=8288&amp;returnto=search">x</a>' * 5
+        page = old + '<a href="/preview_program.php?catoid=12&amp;poid=12540&amp;print">Print</a>'
+        self.assertEqual(importer.find_poid(page, []), ("12540", "12"))
 
     def test_more_pick_and_pool_wordings(self):
         prog = self.page(
