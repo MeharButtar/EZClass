@@ -16,7 +16,7 @@ import { mountDock } from "../dock.js";
 import { majorLabel, openMajorPrompt } from "../majorPrompt.js";
 import { watchPlan } from "../plan.js";
 import { courseCard } from "../sections.js";
-import { chooseNeedUnits, mergeOpen, sectionPool, units } from "../progress.js";
+import { chooseNeedUnits, mergeOpen, onlineSections, sectionPool, units } from "../progress.js";
 import { getState, isCompleted, setMajor, subscribe } from "../store.js";
 import { $, $$, clear, el, emptyBox, errorBox, loadingBox, plural } from "../ui.js";
 
@@ -121,24 +121,48 @@ function summaryCard() {
     stat(`${t.finished} of ${t.count}`, "requirement groups finished", "groups"));
 }
 
+// Opens or closes one group's notes and classes, and remembers it, so turning
+// "Online only" on or off doesn't reopen what the student closed.
+function setGroupOpen(box, open) {
+  box.querySelector(".req-group-body").hidden = !open;
+  box.querySelector(".req-group-toggle").setAttribute("aria-expanded", String(open));
+  box.classList.toggle("is-collapsed", !open);
+  if (open) model.closed.delete(box.dataset.group); else model.closed.add(box.dataset.group);
+}
+
+// A course's sections, only the online ones when "Online only" is on.
+function sectionsOf(course) {
+  const all = course.course_id ? (model.sectionsByCourse.get(course.course_id) || []) : [];
+  return model.onlineOnly ? onlineSections(all) : all;
+}
+
 function renderGroup(group, key) {
+  const bodyId = `req-body-${key.replace(":", "-")}`;
+  const toggle = el("button", { type: "button", class: "req-group-toggle", "aria-expanded": "true", "aria-controls": bodyId },
+    el("span", { class: "chev", "aria-hidden": "true" }), group.label);
   const head = el("div", { class: "req-group-head" },
-    el("h3", {}, group.label),
+    el("h3", {}, toggle),
     el("span", { class: "pill" }, ruleText(group)));
   const progress = groupProgress(group, key);
   if (progress) head.append(progressPill(progress));
-  const box = el("section", { class: "req-group", dataset: { group: key } }, head);
+  const box = el("div", { class: "req-group-body", id: bodyId });
+  const outer = el("section", { class: "req-group", dataset: { group: key } }, head, box);
+  toggle.addEventListener("click", () => setGroupOpen(outer, box.hidden));
+  if (model.closed.has(key)) setGroupOpen(outer, false);
   if (group.note) box.append(el("p", { class: "req-note" }, group.note));
 
-  const courses = group.rule === "open" ? model.openCourses.get(key) : group.courses;
+  const listed = group.rule === "open" ? model.openCourses.get(key) : group.courses;
+  // with "Online only" on, a class shows only if it has an online section
+  const courses = model.onlineOnly && listed ? listed.filter((c) => sectionsOf(c).length) : listed;
   if (group.rule === "open") {
     if (courses === null) {
       box.append(el("p", { class: "req-note" }, "Could not load matching courses right now."));
-      return box;
+      return outer;
     }
+    const kind = model.onlineOnly ? "online sections" : "sections";
     box.append(el("p", { class: "req-note" }, courses.length
-      ? `${plural(courses.length, "matching course")} with ${CONFIG.termName} sections in our data:`
-      : `No matching courses have ${CONFIG.termName} sections in our data yet.`));
+      ? `${plural(courses.length, "matching course")} with ${CONFIG.termName} ${kind} in our data:`
+      : `No matching courses have ${CONFIG.termName} ${kind} in our data yet.`));
     const hidden = model.openHidden.get(key);
     const left = [
       hidden?.required ? `${plural(hidden.required, "course")} already required above` : "",
@@ -147,9 +171,30 @@ function renderGroup(group, key) {
     ].filter(Boolean);
     if (left.length) box.append(el("p", { class: "req-note" }, `Not listed: ${left.join("; ")}.`));
   }
+  if (model.onlineOnly && !courses.length) {
+    box.append(el("p", { class: "req-note" }, `No class here has an online section in ${CONFIG.termName}.`));
+    return outer;
+  }
   box.append(el("div", { class: "course-list" }, courses.map((course) =>
-    courseCard(course, course.course_id ? (model.sectionsByCourse.get(course.course_id) || []) : [], { takenToggle: true }))));
-  return box;
+    courseCard(course, sectionsOf(course), { takenToggle: true }))));
+  return outer;
+}
+
+// The row above the requirements: "Online only", "Collapse all", "Expand all".
+function groupControls() {
+  const setAll = (open) => { for (const box of $$(".req-group", root)) setGroupOpen(box, open); };
+  const online = el("input", { type: "checkbox", id: "major-online" });
+  online.checked = model.onlineOnly;
+  online.addEventListener("change", () => {
+    model.onlineOnly = online.checked;
+    render();
+    $("#major-online")?.focus();
+  });
+  return el("div", { class: "req-controls" },
+    el("label", { class: "check" }, online, " Online only"),
+    el("span", { class: "muted small req-hint" }, "Click a group's name to collapse or expand it."),
+    el("button", { type: "button", class: "btn btn-sm", on: { click: () => setAll(false) } }, "Collapse all"),
+    el("button", { type: "button", class: "btn btn-sm", on: { click: () => setAll(true) } }, "Expand all"));
 }
 
 function render() {
@@ -158,7 +203,7 @@ function render() {
   sub.textContent = `Everything the ${major.catalog_year || CONFIG.catalogYear} catalog lists for this major, with the ${CONFIG.termName} sections under each class.`;
   changeButton.hidden = false;
 
-  const content = [summaryCard()];
+  const content = [summaryCard(), groupControls()];
   tree.sections.forEach((section, si) => {
     const head = el("div", { class: "req-section-head" }, el("h2", {}, section.name));
     if (section.pool_units) {
@@ -249,7 +294,12 @@ async function load(majorId) {
     ].filter((c) => c.has_sections && c.course_id).map((c) => c.course_id);
     const sectionsByCourse = await sectionsForCourses(courseIds);
     if (mine !== loading) return;
-    model = { majorId, major: tree.major, tree, sectionsByCourse, openCourses, openHidden };
+    model = { majorId, major: tree.major, tree, sectionsByCourse, openCourses, openHidden,
+              onlineOnly: false, closed: new Set() };
+    // groups already finished start collapsed, so the page is shorter
+    tree.sections.forEach((section, si) => section.groups.forEach((group, gi) => {
+      if (groupProgress(group, groupKey(si, gi))?.finished) model.closed.add(groupKey(si, gi));
+    }));
     render();
   } catch (e) {
     if (mine !== loading) return;

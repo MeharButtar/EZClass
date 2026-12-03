@@ -573,6 +573,16 @@ main.page > .notice { margin: 0 0 var(--sp-4); }
 .req-group { margin-top: var(--sp-4); }
 .req-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .req-group-head h3 { font-size: var(--fs-md); }
+.req-group-toggle {
+  display: inline-flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) 0; background: none; border: 0;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.req-group-toggle:hover { color: var(--accent); }
+.req-group-toggle .chev { transform: rotate(45deg); flex: none; }
+.req-group.is-collapsed .req-group-toggle .chev { transform: rotate(-45deg); }
+.req-group.is-collapsed .req-group-head { margin-bottom: 0; }
+.req-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-4); }
+.req-hint { margin-right: auto; }
 .req-note { color: var(--text-muted); font-size: var(--fs-sm); margin: 0 0 var(--sp-2); max-width: 70ch; }
 .meter { position: relative; height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; min-width: 6rem; }
 .meter > span { position: absolute; inset: 0 auto 0 0; background: var(--ok); border-radius: inherit; }
@@ -795,3 +805,4 @@ body[data-page="home"] main.page { padding-top: var(--sp-6); }
   .topbar, .site-footer, .week-fab, .plan-actions, .plan-tabs, .toast-region, .notice { display: none !important; }
   body { background: #fff; color: #000; }
 }
+.req-controls-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }

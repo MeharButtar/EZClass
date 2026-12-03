@@ -73,3 +73,7 @@ export function mergeOpen(ranges, listed = [], requiredCodes = new Set()) {
   shown.sort(byCode);
   return { shown, hidden };
 }
+
+// The "Online only" filter (My Major, GE): sections that are online or have no
+// time listed yet (no time listed almost always means online).
+export const onlineSections = (sections = []) => sections.filter((s) => s.untimed);

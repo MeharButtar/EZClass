@@ -20,6 +20,7 @@ const strip = $("#area-strip");
 const countLine = $("#ge-count");
 const daySelect = $("#ge-day");
 const tagBoxes = { cd: $("#ge-cd"), es: $("#ge-es"), ai: $("#ge-ai") };
+const onlineBox = $("#ge-online");
 const profInput = $("#ge-professor");
 const keywordInput = $("#ge-keyword");
 $("#ge-sub").textContent = `Every General Education class with ${CONFIG.termName} sections, one block per GE area. Areas your major already covers are marked.`;
@@ -46,6 +47,7 @@ function passes(s) {
   if (tagBoxes.cd.checked && !s.cd) return false;
   if (tagBoxes.es.checked && !s.es) return false;
   if (tagBoxes.ai.checked && !s.ai) return false;
+  if (onlineBox.checked && !s.untimed) return false;   // online, or no time listed (almost always online)
   return true;
 }
 
@@ -207,7 +209,7 @@ let matchSeq = 0;
 async function applyFilters() {
   const q = keywordInput.value.trim();
   const professor = profInput.value.trim();
-  const now = JSON.stringify([daySelect.value, professor, q, tagBoxes.cd.checked, tagBoxes.es.checked, tagBoxes.ai.checked]);
+  const now = JSON.stringify([daySelect.value, professor, q, tagBoxes.cd.checked, tagBoxes.es.checked, tagBoxes.ai.checked, onlineBox.checked]);
   if (now === appliedFilters) return;
   appliedFilters = now;
   const mine = ++matchSeq;
